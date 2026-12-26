@@ -4,7 +4,7 @@ Status: **Proposed — awaiting approval** · Facts checked 2026-12-25 (sources 
 
 ## 1. The headline truths
 
-1. **No app can freeze every other app on either platform.** StudyFlow can *block or
+1. **No app can freeze every other app on either platform.** Pulsera can *block or
    discourage selected apps during a session* using the APIs each OS allows. The student can
    always end the session, revoke permissions, or uninstall — and we will not try to stop that.
 2. **iOS app blocking needs Apple's permission.** The Screen Time APIs require the *Family
@@ -22,10 +22,10 @@ Status: **Proposed — awaiting approval** · Facts checked 2026-12-25 (sources 
 
 | Capability | Android | iOS |
 |---|---|---|
-| **Block chosen apps** | Native foreground service watches the foreground app via `UsageStatsManager` (user grants *Usage access*) and draws a full-screen StudyFlow overlay (user grants *Display over other apps*). Detection delay ≈ 0.5–1 s. Phone, Settings, emergency and launcher are never blocked. | `FamilyActivityPicker` (Apple UI) → `ManagedSettings` shield. Tokens are opaque: **we never learn which apps were chosen**. Shields removed at session end by a `DeviceActivity` schedule + monitor extension, even if StudyFlow was killed. iOS 16+, physical device, entitlement required. |
+| **Block chosen apps** | Native foreground service watches the foreground app via `UsageStatsManager` (user grants *Usage access*) and draws a full-screen Pulsera overlay (user grants *Display over other apps*). Detection delay ≈ 0.5–1 s. Phone, Settings, emergency and launcher are never blocked. | `FamilyActivityPicker` (Apple UI) → `ManagedSettings` shield. Tokens are opaque: **we never learn which apps were chosen**. Shields removed at session end by a `DeviceActivity` schedule + monitor extension, even if Pulsera was killed. iOS 16+, physical device, entitlement required. |
 | Accessibility-based blocking | **Not used in v1.** Google Play treats non-accessibility use of `AccessibilityService` as high-risk: prominent in-app disclosure, a Play Console declaration with a video, and frequent rejections for blockers. | N/A |
 | Usage data / "distraction warnings" | Real usage stats available (with Usage access) → "You opened Instagram 6 times this session". | Only aggregated reports inside Apple's sandboxed `DeviceActivityReport` view; threshold events (e.g. 5 min on shielded categories) can trigger a local notification. No raw data leaves Apple's sandbox. |
-| Do Not Disturb | App can switch DND on/off during sessions after the user grants *Do Not Disturb access*. | **No API.** We guide the user to create a "Study" Focus manually; Focus Filters can adapt StudyFlow's UI to it. |
+| Do Not Disturb | App can switch DND on/off during sessions after the user grants *Do Not Disturb access*. | **No API.** We guide the user to create a "Study" Focus manually; Focus Filters can adapt Pulsera's UI to it. |
 | Strict mode | Overlay + hold-to-exit + reason logging; optional screen pinning (user must confirm; can exit with system gesture). | Shield + hold-to-exit; leaving the app is detected (lifecycle) and logged; cannot prevent switching apps without shields. |
 | Background timer | Foreground service (`specialUse` type — needs a Play Console justification) with ongoing chronometer notification. Some OEMs (Xiaomi, Oppo, Vivo, some Samsung settings) kill services aggressively → in-app guide to battery-optimisation settings. | No background execution. Timer is computed from timestamps; end-of-session notification is pre-scheduled; Live Activity shows the countdown without the app running. |
 | Lock-screen timer | Ongoing notification on the lock screen (progress-style live updates on recent Android versions). | Live Activity on Lock Screen + Dynamic Island (iOS 16.1+), via a Swift widget extension. |

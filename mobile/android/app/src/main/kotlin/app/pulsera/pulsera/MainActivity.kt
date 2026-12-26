@@ -1,4 +1,4 @@
-package com.studyflow.studyflow
+package app.pulsera.pulsera
 
 import io.flutter.embedding.android.FlutterActivity
 

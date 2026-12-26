@@ -13,7 +13,7 @@ STUDY_APP/
 │  ├─ env/                            ← dev.json / prod.json (git-ignored) + example.json
 │  ├─ assets/  (fonts/ images/ illustrations/ sounds/ lottie/)
 │  ├─ android/                        ← Kotlin: focus service, app blocker, widgets
-│  │  └─ app/src/main/kotlin/…/studyflow/
+│  │  └─ app/src/main/kotlin/…/pulsera/
 │  │     ├─ focus/  FocusTimerService.kt  FocusNotification.kt
 │  │     ├─ blocking/  ForegroundAppMonitor.kt  BlockOverlay.kt  InstalledApps.kt
 │  │     ├─ dnd/  DndController.kt
@@ -24,7 +24,7 @@ STUDY_APP/
 │  │  ├─ Runner/  (AppDelegate, FamilyControlsBridge.swift, QuickLookBridge.swift)
 │  │  ├─ ShieldConfigurationExtension/   ShieldActionExtension/
 │  │  ├─ DeviceActivityMonitorExtension/
-│  │  ├─ StudyFlowWidgets/  (WidgetKit + Live Activity + App Intents for widget buttons)
+│  │  ├─ PulseraWidgets/  (WidgetKit + Live Activity + App Intents for widget buttons)
 │  │  └─ ShareExtension/    (R2: save links and files from the share sheet) [audit]
 │  ├─ pigeons/                        ← Pigeon interface definitions (Dart)
 │  ├─ lib/

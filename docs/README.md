@@ -4,7 +4,7 @@
 > that is being built now, see the root [README](../README.md), [FEATURES](../FEATURES.md) and
 > [PROJECT_PROGRESS](../PROJECT_PROGRESS.md).
 
-# STUDYFLOW — Planning Documents
+# PULSERA — Planning Documents
 
 *Your Study Space. Your Progress. Your Future.* (working name — final app name pending)
 

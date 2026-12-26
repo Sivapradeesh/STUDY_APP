@@ -1,3 +1,3 @@
-# studyflow
+# Pulsera (mobile)
 
-STUDYFLOW - study and productivity app
+Pulsera - study and productivity app. Flutter scaffold.

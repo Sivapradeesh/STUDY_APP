@@ -37,7 +37,7 @@ Skeletons while loading; designed empty states for new users.
 
 ### 4. Distraction control (see 06_platform_limitations.md for the honest limits)
 - Android: choose apps from the installed-launcher list → during a session a native
-  foreground monitor detects them (Usage Access) and covers them with a StudyFlow overlay
+  foreground monitor detects them (Usage Access) and covers them with a Pulsera overlay
   ("Back to studying" / "End session"). Optional Do Not Disturb during sessions.
 - iOS: Apple's Screen Time picker → Apple's shield on chosen apps/categories/websites;
   shields lifted automatically at session end by a DeviceActivity schedule, even if the app
@@ -86,7 +86,7 @@ upload progress, offline pinning.
 
 ### 9. Scanner & image → PDF
 Native scanners: ML Kit Document Scanner (Android) and VisionKit (iOS) — edge detection,
-perspective correction, auto-crop, multi-page. StudyFlow page editor afterwards: filters
+perspective correction, auto-crop, multi-page. Pulsera page editor afterwards: filters
 (original, grayscale, B/W adaptive threshold, colour boost), brightness, contrast, rotate,
 crop, reorder (drag), delete, retake. Save as multi-page PDF or JPG/PNG, choose name, subject
 and folder; optional OCR. Also: pick existing images → one PDF.

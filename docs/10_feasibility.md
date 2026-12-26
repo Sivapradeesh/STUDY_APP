@@ -40,7 +40,7 @@ Release tags: **MVP** = v1.0 launch · **R2** = v1.1–v1.2 · **R3** = later ad
 | ID | Feature | Android | iOS | Notes | Paid | Offline | Backend | Release |
 |---|---|---|---|---|---|---|---|---|
 | R-1 | **Allowed-apps mode** (block everything except chosen apps) | ✅ | ✅ (shield all categories except selected) | Stronger "deep focus" | No | ✅ | No | MVP (with blocking) |
-| R-2 | Open files from other apps ("Open in StudyFlow" from WhatsApp, Files, Gmail) | ✅ intent filters | ✅ document types | Main way students receive notes | No | ✅ | No | MVP |
+| R-2 | Open files from other apps ("Open in Pulsera" from WhatsApp, Files, Gmail) | ✅ intent filters | ✅ document types | Main way students receive notes | No | ✅ | No | MVP |
 | R-3 | Ambient focus sounds (rain, café, white noise — bundled, licence-free) | ✅ | ✅ | Background audio | No | ✅ | No | R2 |
 | R-4 | Exam readiness score + timed mock-test mode | ✅ | ✅ | Combines syllabus coverage, card retention, test scores, study time | No | ✅ | No | R2 |
 | R-5 | PDF password protect / unlock (with known password) | ✅ | ✅ | Worker (qpdf/pikepdf) | No | ⛔ | Yes | R2 |
@@ -67,10 +67,10 @@ Release tags: **MVP** = v1.0 launch · **R2** = v1.1–v1.2 · **R3** = later ad
 | Device owner / `setPackagesSuspended` | Not possible | Only for enterprise-managed devices |
 | Local VPN for website blocking | Not planned | Play restricts VpnService to VPN-core apps; battery and trust cost |
 | Do Not Disturb during sessions | Used | User grants DND access |
-| Screen pinning ("lock to StudyFlow") | Optional strict extra | User confirms; exits with a system gesture |
+| Screen pinning ("lock to Pulsera") | Optional strict extra | User confirms; exits with a system gesture |
 
 **Limits we will state in the app:** detection takes ~0.5–1 s · the student can force-stop
-StudyFlow, revoke a permission or uninstall (we detect revocation and log it, never prevent it) ·
+Pulsera, revoke a permission or uninstall (we detect revocation and log it, never prevent it) ·
 replies from the notification shade bypass the block (DND reduces this) · the overlay cannot
 cover the status bar, notification shade or lock screen · some manufacturers (Xiaomi, Oppo,
 Vivo, some Samsung settings) kill background services — we show a per-brand battery guide ·
@@ -79,17 +79,17 @@ app's declared category, which not every app sets.
 
 ### iOS — Screen Time API
 
-| Fact | Consequence for StudyFlow |
+| Fact | Consequence for Pulsera |
 |---|---|
 | Needs the **Family Controls entitlement**; distribution version requested by form, waits reported from days to over a month | Request at the start of Phase 5; fallback mode ships if not approved |
 | Individual authorisation, iOS 16+, physical device only (not the simulator) | Testing needs real iPhones |
 | Apple's picker returns **opaque tokens** — we never learn which apps were chosen; tokens are per device | Each device sets up its own blocklist; selections don't sync |
 | `DeviceActivitySchedule` minimum length is **15 minutes** | Sessions < 15 min: shield applied by the app, lifted by the app or by a 15-min schedule whose early warning callback ends it sooner |
-| Shield buttons can only close the blocked app or defer — **no documented way to open StudyFlow from a shield** | Button text "Back to studying" closes the app; a notification can bring the student back (to verify in Phase 5) |
-| Extensions run with very small memory limits; developers report occasional missed callbacks | Shield state is re-checked every time StudyFlow opens; end-of-session notification as a backstop |
+| Shield buttons can only close the blocked app or defer — **no documented way to open Pulsera from a shield** | Button text "Back to studying" closes the app; a notification can bring the student back (to verify in Phase 5) |
+| Extensions run with very small memory limits; developers report occasional missed callbacks | Shield state is re-checked every time Pulsera opens; end-of-session notification as a backstop |
 | The user can revoke authorisation in Settings at any time | Detected and logged in the distraction journal |
 
-**Product promise (both platforms):** "StudyFlow blocks the apps you choose while a session
+**Product promise (both platforms):** "Pulsera blocks the apps you choose while a session
 runs. You stay in control — you can always end a session; strict mode just makes it
 deliberate." Never "lock your phone" or "block everything".
 

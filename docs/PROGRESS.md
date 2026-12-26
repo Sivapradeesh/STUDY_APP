@@ -1,4 +1,4 @@
-# STUDYFLOW — Development Progress Log
+# PULSERA — Development Progress Log
 
 Update this file at the end of every phase (and whenever a phase pauses mid-way).
 

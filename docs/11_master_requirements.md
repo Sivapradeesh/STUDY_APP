@@ -4,7 +4,7 @@ Status: **Draft — awaiting approval** · 2026-12-25
 This is the single list of what the app must do. It merges the original specification, the
 gaps found in the audit (doc 09) and the advanced features that passed the feasibility check
 (doc 10). Detailed acceptance criteria stay in `05_features.md`; platform detail in `06`.
-**Working name:** StudyFlow. The final app name and IDs are **pending (owner will provide)**.
+**App name:** Pulsera (formerly the working name StudyFlow).
 
 **Source codes** used in the tables: `§n` = original spec section · `G-…` = audit gap (doc 09) ·
 `A#n` = requested advanced feature (doc 10 Part A) · `R-n` = recommended feature (doc 10 Part B) ·
@@ -169,7 +169,7 @@ Beta A after Phase 7, Beta B after Phase 13 and a release candidate after Phase 
 |---|---|---|---|
 | DOC-01 | Import PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, TXT, JPG/JPEG, PNG, WEBP, HEIC/HEIF (stored as JPEG) and audio (M4A, MP3, WAV, AAC) | v1.0 | §8, G-DOC-1 |
 | DOC-02 | Import from device storage and cloud drives through the system file picker | v1.0 | §8 |
-| DOC-03 | "Open in StudyFlow" from other apps (WhatsApp, Files, Gmail…) | v1.0 | R-2 |
+| DOC-03 | "Open in Pulsera" from other apps (WhatsApp, Files, Gmail…) | v1.0 | R-2 |
 | DOC-04 | Viewer: PDF, images and text in the app; Office files through iOS Quick Look, or on Android through a one-time online PDF preview or "Open with" | v1.0 | §8 |
 | DOC-05 | Rename, move, delete, favourite, share, recent files, organise by subject, search | v1.0 | §8 |
 | DOC-06 | Warning on import when the exact same file already exists | v1.0 | A#8 |
@@ -429,8 +429,8 @@ Every service that processes user data is named in the privacy policy: Supabase;
 
 ## 8. Limitations the app must state in its UI
 
-1. **Android blocking:** "StudyFlow covers the apps you chose with a reminder screen while a session runs. You can always end the session; turning off permissions or uninstalling also stops it."
-2. **iOS blocking:** "Uses Apple's Screen Time. You choose apps in Apple's picker. StudyFlow never sees which apps you chose. Set it up on each device."
+1. **Android blocking:** "Pulsera covers the apps you chose with a reminder screen while a session runs. You can always end the session; turning off permissions or uninstalling also stops it."
+2. **iOS blocking:** "Uses Apple's Screen Time. You choose apps in Apple's picker. Pulsera never sees which apps you chose. Set it up on each device."
 3. **iOS without the entitlement:** "Blocking apps on iPhone isn't available yet." Then explain what focus mode does instead.
 4. No app can block phone or emergency calls. On Android, replies from the notification shade are not blocked; turning on Do Not Disturb helps.
 5. Office files on Android need internet the first time they are previewed.

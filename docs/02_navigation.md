@@ -38,7 +38,7 @@ note, or any document ("Ask AI about this").
 /lock
 /welcome
 /auth/sign-in            /auth/sign-up           /auth/forgot-password
-/auth/reset-password     (deep link: studyflow://auth/reset)
+/auth/reset-password     (deep link: pulsera://auth/reset)
 /auth/callback           (OAuth + email-confirm deep link)
 /onboarding/:step        (profile | academics | goals | theme)
 
@@ -87,7 +87,7 @@ Full-screen routes (above the shell, no bottom bar)
 - An **active focus session** shows a persistent mini-timer chip on all shell screens;
   tapping it returns to `/focus/session/:id`. Back gesture inside focus mode asks for
   confirmation (strict mode: emergency-exit flow).
-- Deep links (`studyflow://`) open notifications targets: task, exam, deck review, session.
+- Deep links (`pulsera://`) open notifications targets: task, exam, deck review, session.
 - Android predictive back and iOS swipe-back are supported on every pushed route.
 - Each tab keeps its own navigation stack; re-tapping a tab pops it to its root.
 
@@ -103,7 +103,7 @@ v1.0
 /profile/account                      (email, password, linked sign-ins, sign out everywhere, delete)
 /profile/devices                      /profile/privacy   (AI consent, exclusions, private folders)
 /profile/storage                      /profile/feedback
-App shortcuts / widgets: studyflow://focus/start · studyflow://scan · studyflow://note/new
+App shortcuts / widgets: pulsera://focus/start · pulsera://scan · pulsera://note/new
 
 R2
 /link/:linkId                         (YouTube player or saved article)
