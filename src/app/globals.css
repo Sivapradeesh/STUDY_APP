@@ -1,0 +1,305 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Pulsera design tokens
+   Teal "pulse" primary, warm ember accent for focus/streak moments, cool slate
+   neutrals. Every colour used by components comes from these variables so light
+   and dark mode stay in step.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-ember: var(--ember);
+  --color-ember-foreground: var(--ember-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-surface: var(--surface);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --shadow-soft: 0 1px 2px oklch(0.2 0.02 230 / 0.04), 0 4px 16px -4px oklch(0.2 0.02 230 / 0.08);
+  --shadow-lift: 0 2px 4px oklch(0.2 0.02 230 / 0.05), 0 12px 32px -8px oklch(0.2 0.02 230 / 0.16);
+  --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.2; transform: scale(1.06); }
+}
+
+:root {
+  --radius: 0.75rem;
+
+  --background: oklch(0.985 0.004 200);
+  --foreground: oklch(0.21 0.022 232);
+  --surface: oklch(0.97 0.006 200);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.022 232);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.022 232);
+
+  --primary: oklch(0.52 0.098 186);
+  --primary-foreground: oklch(0.985 0.01 185);
+  --secondary: oklch(0.955 0.008 205);
+  --secondary-foreground: oklch(0.27 0.025 232);
+  --muted: oklch(0.96 0.007 205);
+  --muted-foreground: oklch(0.49 0.022 232);
+  --accent: oklch(0.948 0.022 186);
+  --accent-foreground: oklch(0.32 0.06 188);
+  --destructive: oklch(0.565 0.21 26);
+
+  --ember: oklch(0.67 0.165 48);
+  --ember-foreground: oklch(0.99 0.01 60);
+  --success: oklch(0.58 0.13 158);
+  --warning: oklch(0.72 0.15 75);
+  --info: oklch(0.56 0.13 245);
+
+  --border: oklch(0.912 0.009 212);
+  --input: oklch(0.895 0.011 212);
+  --ring: oklch(0.6 0.1 186);
+
+  --chart-1: #00897d; /* validated: light card #ffffff */
+  --chart-2: oklch(0.68 0.16 48);
+  --chart-3: oklch(0.52 0.14 265);
+  --chart-4: oklch(0.63 0.16 350);
+  --chart-5: oklch(0.74 0.14 95);
+
+  --sidebar: oklch(0.975 0.006 205);
+  --sidebar-foreground: oklch(0.25 0.022 232);
+  --sidebar-primary: oklch(0.52 0.098 186);
+  --sidebar-primary-foreground: oklch(0.985 0.01 185);
+  --sidebar-accent: oklch(0.935 0.02 190);
+  --sidebar-accent-foreground: oklch(0.25 0.04 200);
+  --sidebar-border: oklch(0.915 0.009 212);
+  --sidebar-ring: oklch(0.6 0.1 186);
+}
+
+.dark {
+  --background: oklch(0.165 0.013 236);
+  --foreground: oklch(0.955 0.006 205);
+  --surface: oklch(0.19 0.014 236);
+  --card: oklch(0.2 0.015 236);
+  --card-foreground: oklch(0.955 0.006 205);
+  --popover: oklch(0.215 0.016 236);
+  --popover-foreground: oklch(0.955 0.006 205);
+
+  --primary: oklch(0.74 0.12 182);
+  --primary-foreground: oklch(0.2 0.035 200);
+  --secondary: oklch(0.255 0.016 236);
+  --secondary-foreground: oklch(0.93 0.008 205);
+  --muted: oklch(0.245 0.014 236);
+  --muted-foreground: oklch(0.71 0.017 222);
+  --accent: oklch(0.29 0.032 192);
+  --accent-foreground: oklch(0.93 0.035 184);
+  --destructive: oklch(0.67 0.19 23);
+
+  --ember: oklch(0.74 0.15 52);
+  --ember-foreground: oklch(0.2 0.04 50);
+  --success: oklch(0.72 0.14 158);
+  --warning: oklch(0.8 0.14 80);
+  --info: oklch(0.7 0.12 245);
+
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.66 0.1 185);
+
+  --chart-1: #04b0a1; /* validated: dark card #10171c */
+  --chart-2: oklch(0.75 0.15 52);
+  --chart-3: oklch(0.68 0.14 268);
+  --chart-4: oklch(0.72 0.15 350);
+  --chart-5: oklch(0.82 0.13 95);
+
+  --sidebar: oklch(0.18 0.014 236);
+  --sidebar-foreground: oklch(0.93 0.006 205);
+  --sidebar-primary: oklch(0.74 0.12 182);
+  --sidebar-primary-foreground: oklch(0.2 0.035 200);
+  --sidebar-accent: oklch(0.255 0.022 200);
+  --sidebar-accent-foreground: oklch(0.95 0.02 190);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.66 0.1 185);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv11", "ss01";
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 24%, transparent);
+  }
+  :focus-visible {
+    outline-offset: 2px;
+  }
+  h1, h2, h3, h4 {
+    @apply tracking-tight;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in oklab, var(--border) 70%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklab, var(--border) 70%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .text-gradient-brand {
+    background: linear-gradient(120deg, var(--primary), color-mix(in oklab, var(--primary) 55%, var(--ember)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Rich-text notes (TipTap / ProseMirror) */
+.pulsera-prose {
+  @apply text-[15px] leading-7 text-foreground;
+}
+.pulsera-prose :where(h1) { @apply mt-8 mb-3 text-3xl font-semibold; }
+.pulsera-prose :where(h2) { @apply mt-7 mb-2.5 text-2xl font-semibold; }
+.pulsera-prose :where(h3) { @apply mt-6 mb-2 text-xl font-semibold; }
+.pulsera-prose :where(h4) { @apply mt-5 mb-2 text-lg font-semibold; }
+.pulsera-prose :where(p) { @apply my-2.5; }
+.pulsera-prose :where(ul) { @apply my-2.5 list-disc pl-6; }
+.pulsera-prose :where(ol) { @apply my-2.5 list-decimal pl-6; }
+.pulsera-prose :where(li > p) { @apply my-1; }
+.pulsera-prose :where(blockquote) { @apply my-4 border-l-4 border-primary/40 pl-4 text-muted-foreground italic; }
+.pulsera-prose :where(hr) { @apply my-6 border-border; }
+.pulsera-prose :where(a) { @apply text-primary underline underline-offset-4; }
+.pulsera-prose :where(code):not(pre code) { @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.88em]; }
+.pulsera-prose :where(pre) { @apply my-4 overflow-x-auto rounded-xl bg-[oklch(0.2_0.02_236)] p-4 font-mono text-[13px] leading-6 text-[oklch(0.93_0.01_205)]; }
+.pulsera-prose :where(mark) { @apply rounded-sm px-0.5; }
+.pulsera-prose :where(img) { @apply my-4 max-w-full rounded-xl border; }
+.pulsera-prose :where(table) { @apply my-4 w-full border-collapse overflow-hidden text-sm; }
+.pulsera-prose :where(th, td) { @apply relative border border-border px-3 py-2 align-top; }
+.pulsera-prose :where(th) { @apply bg-muted font-semibold; }
+.pulsera-prose :where(.selectedCell)::after { content: ""; @apply pointer-events-none absolute inset-0 bg-primary/10; }
+.pulsera-prose :where(ul[data-type="taskList"]) { @apply list-none pl-1; }
+.pulsera-prose :where(ul[data-type="taskList"] li) { @apply flex items-start gap-2; }
+.pulsera-prose :where(ul[data-type="taskList"] li > label) { @apply mt-1 select-none; }
+.pulsera-prose :where(ul[data-type="taskList"] li[data-checked="true"] > div) { @apply text-muted-foreground line-through; }
+.pulsera-prose :where(.tiptap p.is-editor-empty:first-child)::before {
+  content: attr(data-placeholder);
+  @apply pointer-events-none float-left h-0 text-muted-foreground/70;
+}
+.pulsera-prose .tiptap:focus { outline: none; }
+.pulsera-prose .column-resize-handle { @apply absolute top-0 -right-0.5 bottom-0 w-1 bg-primary/50; }
+.pulsera-prose .tableWrapper { @apply overflow-x-auto; }
+
+/* Syntax highlighting for code blocks (lowlight / highlight.js class names) */
+.hljs-comment, .hljs-quote { color: oklch(0.65 0.02 230); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in { color: oklch(0.78 0.12 300); }
+.hljs-string, .hljs-attr, .hljs-template-tag { color: oklch(0.82 0.12 150); }
+.hljs-number, .hljs-literal, .hljs-variable { color: oklch(0.82 0.13 60); }
+.hljs-title, .hljs-section, .hljs-function { color: oklch(0.8 0.11 230); }
+.hljs-type, .hljs-class { color: oklch(0.85 0.12 95); }
+
+/* Formulas and highlights inside notes */
+.pulsera-prose :where(mark) { color: oklch(0.2 0.02 236); }
+.pulsera-prose [data-type="inline-math"],
+.pulsera-prose [data-type="block-math"] { @apply cursor-pointer rounded-md transition-colors hover:bg-accent; }
+.pulsera-prose [data-type="block-math"] { @apply my-4 overflow-x-auto px-2 py-3 text-center; }
+.pulsera-prose .ProseMirror-selectednode[data-type="inline-math"],
+.pulsera-prose .ProseMirror-selectednode[data-type="block-math"] { @apply bg-accent ring-2 ring-primary/40; }
+.pulsera-prose .inline-math-error,
+.pulsera-prose .block-math-error { @apply text-destructive font-mono text-sm; }
+@media print {
+  .pulsera-prose { font-size: 12pt; }
+}
+
+/* AI answers: the note styles, a size smaller */
+.ai-answer { @apply text-sm leading-6; }
+.ai-answer :where(h1) { @apply mt-5 mb-2 text-xl; }
+.ai-answer :where(h2) { @apply mt-5 mb-2 text-lg; }
+.ai-answer :where(h3) { @apply mt-4 mb-1.5 text-base; }
+.ai-answer :where(h4) { @apply mt-3 mb-1 text-sm; }
+.ai-answer > :first-child { @apply mt-0; }
+.ai-answer > :last-child { @apply mb-0; }
+.ai-answer :where(.katex-display) { @apply my-3 overflow-x-auto overflow-y-hidden py-1; }
