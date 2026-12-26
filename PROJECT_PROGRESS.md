@@ -261,7 +261,7 @@ Local migration files are named after the versions recorded in Supabase.
 - Google OAuth client, enabled in Supabase (optional).
 - AI key for the AI assistant: `OPENAI_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` or `AI_GATEWAY_API_KEY` (optional `AI_PROVIDER`, `AI_MODEL`, `AI_MODEL_FAST`), set on the server only (see `.env.example`). Paid per use by the provider.
 - Office conversion: set `GOTENBERG_URL` (+ `GOTENBERG_BASIC_AUTH`) or `CLOUDCONVERT_API_KEY` on the server; only CloudConvert does PDF → Word/PowerPoint.
-- Vercel: `pulsera.vercel.app` is taken; choose another subdomain or a custom domain.
+- Vercel: deployed at https://pulsera-sigma.vercel.app (`pulsera.vercel.app` belongs to another account). Supabase Site URL and redirect URLs must include this address for email links and Google sign-in.
 - Supabase → Authentication → Passwords: turn on leaked password protection (flagged by the security
   advisor; may need a paid plan).
 - Delete the test account (Authentication → Users) before launch.

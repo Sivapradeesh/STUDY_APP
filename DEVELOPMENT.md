@@ -123,5 +123,8 @@ Optional, per module (the app shows the module as unavailable until it is config
 3. Add the production domain to the Supabase redirect URLs and set it as the Site URL.
 4. Deploy, then check sign-up, sign-in, the dashboard and each enabled module on the live URL.
 
-The subdomain `pulsera.vercel.app` is already taken by another Vercel project, so a different
-name (or a custom domain) is needed.
+**Current deployment:** Vercel project `pulsera` (team sivapradeesh's projects), linked to the GitHub
+repository, production branch `main`. Every push to `main` deploys to production; other branches and
+pull requests get preview deployments (behind Vercel login). Production URL:
+https://pulsera-sigma.vercel.app. The subdomain `pulsera.vercel.app` belongs to another Vercel
+account, so it cannot be used; a custom domain can be added later.
