@@ -126,5 +126,6 @@ Optional, per module (the app shows the module as unavailable until it is config
 **Current deployment:** Vercel project `pulsera` (team sivapradeesh's projects), linked to the GitHub
 repository, production branch `main`. Every push to `main` deploys to production; other branches and
 pull requests get preview deployments (behind Vercel login). Production URL:
-https://pulsera-sigma.vercel.app. The subdomain `pulsera.vercel.app` belongs to another Vercel
+https://pulsera-study.vercel.app (`NEXT_PUBLIC_SITE_URL` is set to it for production; the auto-assigned
+`pulsera-sigma.vercel.app` also works). The subdomain `pulsera.vercel.app` belongs to another Vercel
 account, so it cannot be used; a custom domain can be added later.
