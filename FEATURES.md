@@ -14,7 +14,7 @@ A module is switched on in `src/config/features.ts` only when it is done.
 | Password reset | Done | Works across devices once the token-hash email template is set (see DEVELOPMENT.md) |
 | Google sign-in | Needs setup | Button appears disabled until the Google provider is enabled in Supabase |
 | Protected routes | Done | Server proxy plus client check; return address kept |
-| Onboarding and profile | Done | Name, photo, college, course, department, semester, study goal, study hours, time zone, daily goal |
+| Onboarding and profile | Done | Name, photo, college, course, department, semester, study goal, study hours, time zone, daily, weekly and monthly focus goals |
 | Settings | Done | Profile and photo, theme (saved to the account), email and password change, sign out of other devices, data export |
 | Delete account | Done | Removes the user's files, then the account and every row it owns |
 | Navigation | Done | Collapsible sidebar and top bar on desktop, bottom navigation and "More" sheet on mobile |
@@ -28,7 +28,7 @@ A module is switched on in `src/config/features.ts` only when it is done.
 
 | Module | Status | Notes |
 |---|---|---|
-| Dashboard | Done | Greeting, date, quick actions, today's goal ring, total study time, sessions, streak, weekly chart with goal line and table view, subjects overview |
+| Dashboard | Done | Greeting, date, quick actions, today's goal ring, total study time, sessions, streak, weekly chart with goal line and table view, subjects overview, today's plan and upcoming exams, recent notes and documents |
 | My Subjects | Done | Unlimited subjects in groups (for example semesters), nested folders, colours, icons, favourites, archive, search, sort, drag-and-drop ordering and moving, recycle bin with undo |
 | Focus Room | Done | Pomodoro, custom, countdown and stopwatch; subject selection; pause and resume; breaks with long-break interval and optional auto-start; timer kept by the database clock, so it survives refreshes, closed tabs and switching devices (live sync); sounds and background noise made in the browser; vibration; notifications; full screen; warning before leaving; interruptions counted when you leave the tab; history with delete; today and weekly statistics; Space to start or pause; pick a planner task to focus on. |
 | Notes | Done | Typed notes with headings, colours, highlight, lists, checklists, tables, code, maths (KaTeX), links and images; templates (lecture, Cornell, lab, assignment); handwritten notebooks with pen, pencil, highlighter, pressure, eraser, palm rejection, zoom, lined/grid/dotted/Cornell paper and multiple pages; autosave; works offline and syncs later without losing edits; version history with restore; read aloud; export to PDF, HTML, text and PNG. Not yet: lasso, images inside notebooks, handwriting-to-text |
@@ -40,8 +40,27 @@ A module is switched on in `src/config/features.ts` only when it is done.
 | Planner | Done | Tasks, assignments, projects, study tasks and exams by subject; priorities, status, repeating tasks, reminders, list/day/week/month views with drag to reschedule, assignment board, exam countdowns, dashboard card, focus on a task. Repeating reminders move on only while the app is opened |
 | Flashcards | Planned | Decks, spaced repetition. AI flashcards can already be studied in the AI assistant, but aren't saved as decks yet |
 | Practice tests | Planned | AI-generated tests from notes and documents |
-| Analytics | Planned | Study time by day, subject, hour and mode; streaks; PDF report |
+| Analytics | Done | Daily, weekly and monthly study time for 7 days, 30 days, 90 days or 12 months; subject breakdown; time of day and day of week; sessions by timer; streak and best run; daily/weekly/monthly goal completion (counted from the day the account was created); planner items completed; chart or table; CSV report export. Built only from recorded sessions, so a new account shows an empty state, not sample numbers |
 | Journal, bookmarks, recordings | Planned | |
+
+## Requested modules at a glance
+
+Key: **Completed**: implemented and tested. **Partially completed**: works, with the gap named.
+**Blocked**: built, but waits for a key or setting only the owner can provide.
+
+| # | Module | Status | Gap or blocker |
+|---|---|---|---|
+| 1 | Authentication | Completed (Google: Blocked) | Google sign-in needs a Google OAuth client enabled in Supabase; email links need the Supabase Site URL set to the production address |
+| 2 | Dashboard | Completed | |
+| 3 | Subject management | Completed | |
+| 4 | Digital notebook | Partially completed | No image insertion inside handwritten notebooks (typed notes support images) |
+| 5 | Focus Room | Completed | |
+| 6 | Documents | Completed | Office files preview only after conversion is configured |
+| 7 | PDF toolkit | Completed | Annotations are drawn into a copy, not editable PDF annotations |
+| 8 | Scanner | Completed | Live camera not tested in the test browser (photo import tested) |
+| 9 | AI study assistant | Blocked | Built; needs `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY` or `AI_GATEWAY_API_KEY` on Vercel. Answer quality untested |
+| 10 | Planner | Completed | Repeating-task reminders move on only while the app is opened |
+| 11 | Analytics | Completed | Report export is CSV (no PDF report) |
 
 ## Things a web app can't do (stated honestly)
 

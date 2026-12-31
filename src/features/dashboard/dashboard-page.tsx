@@ -16,6 +16,7 @@ import { firstName, formatDuration, pluralize } from "@/lib/utilities/format";
 import type { StudyStats } from "@/services/stats";
 import { GoalRing } from "./goal-ring";
 import { QuickActionsGrid } from "./quick-actions-grid";
+import { RecentWork } from "./recent-work";
 import { SubjectOverview } from "./subject-overview";
 import { useStudyStats } from "./use-study-stats";
 import { WeeklyChart } from "./weekly-chart";
@@ -64,6 +65,8 @@ export function DashboardPage() {
         {features.focus && <WeeklySection />}
         <SubjectOverview />
       </div>
+
+      <RecentWork />
     </div>
   );
 }

@@ -31,6 +31,16 @@ export const profileSchema = z.object({
     .int("Use whole minutes")
     .min(0, "Use 0 for no goal")
     .max(1440, "A day has 1,440 minutes"),
+  weekly_goal_minutes: z
+    .number({ error: "Enter a number of minutes" })
+    .int("Use whole minutes")
+    .min(0, "Use 0 for no goal")
+    .max(10080, "A week has 10,080 minutes"),
+  monthly_goal_minutes: z
+    .number({ error: "Enter a number of minutes" })
+    .int("Use whole minutes")
+    .min(0, "Use 0 for no goal")
+    .max(20000, "Use at most 20,000 minutes"),
 });
 
 export type ProfileFormValues = z.infer<typeof profileSchema>;

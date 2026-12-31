@@ -65,13 +65,22 @@ The schema is in `supabase/migrations`, applied in order:
 | `20261225115637_workspace_summaries.sql` | Per-subject summaries, manual ordering |
 | `20261225165852_focus_functions.sql` | Focus timer start, pause, resume, finish and interruptions, all timed by the database clock |
 | `20261225171125_trash_restore_account.sql` | Restore and purge from the recycle bin, account deletion, rate limiting, foreign-key indexes |
+| `20261226063148_notes_sync.sql` | Versioned note saves, conflict versions, restore |
+| `20261226064119_note_page_cornell.sql` | Cornell paper for notebook pages |
+| `20261226072828_documents_integrity.sql` | Real file size and type from storage, locked file fields, nightly orphan-file clean-up |
+| `20261226085638_planner_reminders.sql` | Task reminder offsets and task source |
+
+The Analytics page reads `study_analytics(p_from, p_to)` and the dashboard reads `study_stats(p_days)`
+(both in `search_stats_reminders`); they return only the caller's own sessions, grouped in the
+profile's time zone.
 
 File names match the versions recorded in the Supabase project.
 
 Conventions: UUID keys, `user_id` on every row with `auth.uid()` as default, composite foreign keys
 so children can't point at another user's rows, `updated_at` triggers, indexes for every foreign key
 and common filter, and row-level security on every table. Functions run as the caller (security
-invoker) unless they genuinely need elevated rights, and those are not callable by clients.
+invoker) unless they genuinely need elevated rights. Of those, only `consume_rate_limit` and
+`delete_my_account` are callable by signed-in users, on purpose: both act only on `auth.uid()`.
 
 Regenerate types after a schema change (Supabase CLI or the Supabase MCP `generate_typescript_types`)
 into `src/types/database.ts`.

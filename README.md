@@ -1,13 +1,15 @@
 # Pulsera
 
 **Keep your study rhythm.** Pulsera is a student productivity workspace: subjects and folders,
-notes, documents, a focus timer, a planner, flashcards, analytics and AI study help, in one private
-place. It is being built as an installable web app (PWA) first; native Android and iOS apps will
+notes, documents, a PDF toolkit and scanner, a focus timer, a planner, analytics and AI study help,
+in one private place (flashcard decks are planned). It is being built as an installable web app (PWA) first; native Android and iOS apps will
 follow on the same backend.
 
 What works today, and what is still being built, is tracked honestly in
 [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) and [FEATURES.md](FEATURES.md). Modules that aren't
 finished are hidden from the app (see `src/config/features.ts`), so there are no dead buttons.
+
+Live: https://pulsera-study.vercel.app
 
 ## Stack
 

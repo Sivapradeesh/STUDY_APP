@@ -2,7 +2,7 @@
 
 import { useAuth } from "@/features/auth/auth-provider";
 import { ProfileForm } from "@/features/profile/profile-form";
-import { useDailyGoalMinutes } from "@/features/profile/use-goals";
+import { useDailyGoalMinutes, useGoals } from "@/features/profile/use-goals";
 import { useProfile } from "@/hooks/use-profile";
 import { AvatarUploader } from "./avatar-uploader";
 import { SettingsCard, SettingsError, SettingsSkeleton } from "./settings-card";
@@ -11,6 +11,9 @@ export function ProfileSettings() {
   const { user } = useAuth();
   const { data: profile, isPending, isError, refetch } = useProfile();
   const goal = useDailyGoalMinutes();
+  const { data: goals } = useGoals();
+  const overall = (period: "weekly" | "monthly") =>
+    goals?.find((g) => g.period === period && g.subject_id === null)?.target_minutes ?? 0;
 
   if (isPending || goal.isPending) return <SettingsSkeleton />;
   if (isError || !profile) return <SettingsError onRetry={() => void refetch()} />;
@@ -28,7 +31,13 @@ export function ProfileSettings() {
           </>
         }
       >
-        <ProfileForm profile={profile} dailyGoalMinutes={goal.minutes} submitLabel="Save profile" />
+        <ProfileForm
+          profile={profile}
+          dailyGoalMinutes={goal.minutes}
+          weeklyGoalMinutes={overall("weekly")}
+          monthlyGoalMinutes={overall("monthly")}
+          submitLabel="Save profile"
+        />
       </SettingsCard>
     </div>
   );

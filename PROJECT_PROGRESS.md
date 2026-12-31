@@ -1,6 +1,6 @@
 # Project progress
 
-Last updated: 26 December 2026.
+Last updated: 31 December 2026.
 
 | Phase | Status |
 |---|---|
@@ -13,7 +13,8 @@ Last updated: 26 December 2026.
 | 7 Documents · 8 PDF toolkit · 9 Scanner | Done (Office conversion needs a converter) |
 | 10 AI assistant | Done (needs an AI key; generation untested without one) |
 | 11 Planner | Done |
-| 12 Revision · 13 Analytics | Next |
+| 13 Analytics | Done |
+| 12 Revision (flashcard decks, saved practice tests) | Next |
 | 14 Advanced features · 15 QA · 16 Vercel deployment | Planned |
 
 ## Verification (latest run)
@@ -22,7 +23,7 @@ Last updated: 26 December 2026.
 |---|---|
 | `npm run typecheck` | Pass |
 | `npm run lint` | Pass, no warnings |
-| `npm test` | 96 tests pass (adds AI material assembly, folder privacy, result clean-up, prompts; repeat rules, agenda, overdue and reminder re-arming) |
+| `npm test` | 103 tests pass (adds the analytics report: ranges, weeks, months, goals since sign-up, CSV). Earlier: 96 tests pass (adds AI material assembly, folder privacy, result clean-up, prompts; repeat rules, agenda, overdue and reminder re-arming) |
 | `npm run build` | Pass: 55 pages generated; `/api/ai`, `/api/ai/chat`, `/api/ai/generate` and `/api/convert` dynamic |
 | Database test (rolled back), documents | A row for a file that was never uploaded is refused; the real stored size and type replace what the browser claims (quota can't be dodged); renaming works; changing a document's file fields is refused |
 | Database test (rolled back), notes | Saves bump the version; an automatic version every 10 minutes; a stale save from another device keeps the replaced text as a 'conflict' version; restore works for text and handwritten pages; page count stays in sync; other users blocked |
@@ -38,6 +39,28 @@ saving a timer setting. No console errors. Account deletion was tested in the da
 Fixed during the check: Undo notice closed after 4 s (now 10 s); recycle bin page was promised but
 missing (now built); 90-minute preset read "1.5h 30m"; sidebar timer could differ by a second from
 the main timer; onboarding mentioned AI help, which isn't built yet.
+
+## Phase 13: Analytics and dashboard additions (31 December 2026)
+
+- `/analytics` (in the sidebar): range 7 days / 30 days / 90 days / 12 months; tiles for focus time,
+  sessions (completed, stopped early, average), streak and best run, planner items completed;
+  study time grouped daily, weekly or monthly (chart or table); goal completion for daily, weekly
+  and monthly goals, counted only from the day the account was created; time spent per subject;
+  time of day; day of week; sessions by timer type; CSV export (formula-like cells neutralised).
+  Uses the existing `study_analytics` database function (RLS-bound to the signed-in user).
+- Settings → Profile: weekly and monthly focus goals beside the daily goal.
+- Dashboard: "Recent work" card with the five most recently edited notes and opened documents.
+
+Checks: database call made as the test user in a rolled-back transaction (sees only their own
+session); browser check on localhost with the test account: analytics loads with real numbers,
+range and grouping switches, CSV contents checked, weekly goal saved and kept after reload, Recent
+work card links, phone layout (375 px), no console errors. Fixed during the check: goal completion
+counted days before the account existed; the daily average read "2s".
+
+Supabase audit: RLS on all 32 public tables and each has policies; the 3 storage buckets are
+private; the reminder, trash-purge and orphan-file jobs are scheduled. Advisors: two expected
+warnings (`consume_rate_limit` and `delete_my_account` are callable by signed-in users and act only
+on that user) and leaked-password protection is off (owner setting). No schema change was needed.
 
 ## Phase 1–2: foundation and authentication
 

@@ -16,7 +16,7 @@ export const features = {
   planner: true,
   flashcards: false,
   practice: false,
-  analytics: false,
+  analytics: true,
   journal: false,
   bookmarks: false,
   recordings: false,

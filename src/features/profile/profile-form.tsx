@@ -31,6 +31,9 @@ type ProfileFormProps = {
   profile: Profile;
   /** The goal currently saved (0 = none). */
   dailyGoalMinutes: number;
+  /** Weekly and monthly goals currently saved (0 = none). */
+  weeklyGoalMinutes?: number;
+  monthlyGoalMinutes?: number;
   /** Pre-filled goal when none is saved yet (onboarding). */
   suggestedGoalMinutes?: number;
   /** Fills the time zone from this device when the profile still has the default. */
@@ -44,6 +47,8 @@ type ProfileFormProps = {
 export function ProfileForm({
   profile,
   dailyGoalMinutes,
+  weeklyGoalMinutes = 0,
+  monthlyGoalMinutes = 0,
   suggestedGoalMinutes,
   defaultTimeZone,
   submitLabel,
@@ -66,6 +71,8 @@ export function ProfileForm({
       preferred_study_hours: parseStudyHours(profile.preferred_study_hours),
       time_zone: defaultTimeZone ?? profile.time_zone,
       daily_goal_minutes: dailyGoalMinutes || suggestedGoalMinutes || 0,
+      weekly_goal_minutes: weeklyGoalMinutes,
+      monthly_goal_minutes: monthlyGoalMinutes,
     },
   });
   const { errors, isSubmitting, isDirty } = form.formState;
@@ -77,10 +84,19 @@ export function ProfileForm({
         ...toProfileUpdate(values),
         ...(markOnboarded ? { onboarded_at: new Date().toISOString() } : {}),
       });
-      if (values.daily_goal_minutes !== dailyGoalMinutes) {
-        await setOverallGoal(supabase, userId, "daily", values.daily_goal_minutes);
-        await queryClient.invalidateQueries({ queryKey: qk.goals });
+      const goalChanges = [
+        ["daily", values.daily_goal_minutes, dailyGoalMinutes],
+        ["weekly", values.weekly_goal_minutes, weeklyGoalMinutes],
+        ["monthly", values.monthly_goal_minutes, monthlyGoalMinutes],
+      ] as const;
+      let goalsChanged = false;
+      for (const [period, next, saved] of goalChanges) {
+        if (next !== saved) {
+          await setOverallGoal(supabase, userId, period, next);
+          goalsChanged = true;
+        }
       }
+      if (goalsChanged) await queryClient.invalidateQueries({ queryKey: qk.goals });
       queryClient.setQueryData(qk.profile, updated);
       form.reset(values);
       toast.success(markOnboarded ? "You're all set" : "Profile saved");
@@ -144,21 +160,31 @@ export function ProfileForm({
             />
             <FieldError errors={[errors.study_goal]} />
           </Field>
-          <Field data-invalid={!!errors.daily_goal_minutes} className="max-w-xs">
-            <FieldLabel htmlFor="daily_goal_minutes">Daily focus goal (minutes)</FieldLabel>
-            <Input
-              id="daily_goal_minutes"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={1440}
-              step={5}
-              aria-invalid={!!errors.daily_goal_minutes}
-              {...form.register("daily_goal_minutes", { valueAsNumber: true })}
-            />
-            <FieldDescription>Shown on your dashboard. Use 0 for no goal.</FieldDescription>
-            <FieldError errors={[errors.daily_goal_minutes]} />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {(
+              [
+                ["daily_goal_minutes", "Daily focus goal", 1440, "Shown on your dashboard."],
+                ["weekly_goal_minutes", "Weekly focus goal", 10080, "Tracked in Analytics."],
+                ["monthly_goal_minutes", "Monthly focus goal", 20000, "Tracked in Analytics."],
+              ] as const
+            ).map(([name, label, max, hint]) => (
+              <Field key={name} data-invalid={!!errors[name]}>
+                <FieldLabel htmlFor={name}>{label} (minutes)</FieldLabel>
+                <Input
+                  id={name}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={max}
+                  step={5}
+                  aria-invalid={!!errors[name]}
+                  {...form.register(name, { valueAsNumber: true })}
+                />
+                <FieldDescription>{hint} Use 0 for no goal.</FieldDescription>
+                <FieldError errors={[errors[name]]} />
+              </Field>
+            ))}
+          </div>
           <Field>
             <FieldLabel>When do you usually study?</FieldLabel>
             <Controller
