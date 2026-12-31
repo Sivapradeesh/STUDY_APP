@@ -14,7 +14,7 @@ Last updated: 31 December 2026.
 | 10 AI assistant | Done (needs an AI key; generation untested without one) |
 | 11 Planner | Done |
 | 13 Analytics | Done |
-| 12 Revision (flashcard decks, saved practice tests) | Next |
+| 12 Revision (flashcard decks, saved practice tests) | Done (saving from AI needs the AI key) |
 | 14 Advanced features · 15 QA · 16 Vercel deployment | Planned |
 
 ## Verification (latest run)
@@ -23,8 +23,8 @@ Last updated: 31 December 2026.
 |---|---|
 | `npm run typecheck` | Pass |
 | `npm run lint` | Pass, no warnings |
-| `npm test` | 103 tests pass (adds the analytics report: ranges, weeks, months, goals since sign-up, CSV). Earlier: 96 tests pass (adds AI material assembly, folder privacy, result clean-up, prompts; repeat rules, agenda, overdue and reminder re-arming) |
-| `npm run build` | Pass: 55 pages generated; `/api/ai`, `/api/ai/chat`, `/api/ai/generate` and `/api/convert` dynamic |
+| `npm test` | 114 tests pass (adds spaced-repetition scheduling, card list import, practice test scoring and AI question conversion). Earlier: 103 tests pass (adds the analytics report: ranges, weeks, months, goals since sign-up, CSV). Earlier: 96 tests pass (adds AI material assembly, folder privacy, result clean-up, prompts; repeat rules, agenda, overdue and reminder re-arming) |
+| `npm run build` | Pass (includes `/flashcards`, `/flashcards/study`, `/practice`, `/practice/take`); earlier 55 pages generated; `/api/ai`, `/api/ai/chat`, `/api/ai/generate` and `/api/convert` dynamic |
 | Database test (rolled back), documents | A row for a file that was never uploaded is refused; the real stored size and type replace what the browser claims (quota can't be dodged); renaming works; changing a document's file fields is refused |
 | Database test (rolled back), notes | Saves bump the version; an automatic version every 10 minutes; a stale save from another device keeps the replaced text as a 'conflict' version; restore works for text and handwritten pages; page count stays in sync; other users blocked |
 | Database test (rolled back) | Focus functions: pause banks exact time, timed sessions capped at the plan with the true end time, one active session per user, other users blocked, statistics count the time |
@@ -39,6 +39,37 @@ saving a timer setting. No console errors. Account deletion was tested in the da
 Fixed during the check: Undo notice closed after 4 s (now 10 s); recycle bin page was promised but
 missing (now built); 90-minute preset read "1.5h 30m"; sidebar timer could differ by a second from
 the main timer; onboarding mentioned AI help, which isn't built yet.
+
+## Phase 12: Flashcard decks and practice tests (31 December 2026)
+
+- `/flashcards`: decks with new / due / total counts, filter, "Study all"; a deck page
+  (`?deck=<id>`) lists cards with state and next due time, add one card or paste a list (tab, "::"
+  or "|" between front and back), edit, suspend, reset progress, delete; edit the deck or move it
+  to the recycle bin (with Undo).
+- `/flashcards/study`: one deck or all decks; due cards first, then up to 20 new cards; flip with
+  Space or a tap, rate Again / Hard / Good / Easy (keys 1–4) with the next interval shown on each
+  button; cards still being learned come back in the same session; summary at the end. Each rating
+  goes through the `review_flashcard` database function, which schedules with the database clock
+  and records the review (the browser can't set its own due dates).
+- `/practice`: tests with question count, marks, time limit and best score; a test page
+  (`?test=<id>`) with attempt history (date, score, time); write and edit tests (multiple choice,
+  short and long answers, marks, time limit, instructions).
+- `/practice/take`: optional countdown that submits when time runs out; answers kept in this tab
+  so a reload doesn't lose them; multiple choice marked automatically; written answers shown with
+  the model answer and self-marked; the attempt is saved with score and duration.
+- AI assistant: flashcard results get "Save as flashcard deck"; MCQ quizzes and practice tests get
+  "Save as practice test". The saved item remembers the answer it came from, so the button becomes
+  "Open" and the same answer isn't saved twice (enforced by a unique index).
+- Dashboard quick action "Review flashcards"; search results for decks and cards open the deck.
+
+Checks: scheduling rules tested in TypeScript and in the database (rolled back) with identical
+results; browser check on localhost with the test account: deck created from a pasted list (bad line
+skipped), study session with Again / Good / Easy (the Again card came back, the saved intervals were
+1 day, 4 days with ease 2.65, and 1 day), practice test written with multiple choice and a written
+answer, taken, reloaded mid-test (answers and timer kept), self-marked 2 of 3, score 3 / 4 saved in
+attempt history; phone layout (375 px). The duplicate guard was tested in the database (second save
+refused, a save after trashing the first deck allowed). Not testable yet: saving from real AI
+answers (needs the AI key). The test deck and test were deleted afterwards.
 
 ## Phase 13: Analytics and dashboard additions (31 December 2026)
 
@@ -222,7 +253,7 @@ placeholder key pointed at a closed local port (nothing left the machine; remove
 consent screen, tool grid, material picker (scanned PDF flagged "No readable text"), the failure
 message and clean-up, the quiz and study-plan screens and Add to planner (from saved test results),
 Markdown/maths/table rendering and Save as note. The quality of real answers has not been seen.
-Flashcards from the AI are not saved as decks yet: decks arrive with phase 12.
+Flashcards, quizzes and practice tests from the AI can be saved as decks and tests (phase 12).
 
 ## Phase 11: Planner
 
@@ -275,6 +306,7 @@ dragging; exams don't repeat.
 | 0009 Cornell paper for notebook pages (`20261226064119_note_page_cornell`) | Applied |
 | 0010 document integrity: real size/type from storage, locked file fields, nightly orphan-file clean-up (`20261226072828_documents_integrity`) | Applied |
 | 0011 planner reminders: `tasks.reminder_offset_minutes`, `tasks.source` (`20261226085638_planner_reminders`) | Applied |
+| 0012 revision: `review_flashcard`, `flashcard_deck_summaries`, `source_message_id` on decks and tests (`20261231100201_revision_flashcards_tests`) | Applied |
 
 Local migration files are named after the versions recorded in Supabase.
 

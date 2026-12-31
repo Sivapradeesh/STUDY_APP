@@ -30,8 +30,8 @@ const KINDS: Record<string, KindInfo> = {
   document: { label: "Documents", icon: FileText, feature: "documents", href: (h) => `/documents/view?id=${h.id}` },
   task: { label: "Tasks", icon: ListTodo, feature: "planner", href: (h) => `/planner?task=${h.id}` },
   exam: { label: "Exams", icon: CalendarClock, feature: "planner", href: (h) => `/planner?exam=${h.id}` },
-  deck: { label: "Flashcard decks", icon: Layers, feature: "flashcards", href: (h) => `/flashcards/${h.id}` },
-  flashcard: { label: "Flashcards", icon: StickyNote, feature: "flashcards", href: (h) => `/flashcards/${h.parent_id}` },
+  deck: { label: "Flashcard decks", icon: Layers, feature: "flashcards", href: (h) => `/flashcards?deck=${h.id}` },
+  flashcard: { label: "Flashcards", icon: StickyNote, feature: "flashcards", href: (h) => `/flashcards?deck=${h.parent_id}` },
   bookmark: { label: "Bookmarks", icon: BookMarked, feature: "bookmarks", href: () => `/bookmarks` },
 };
 

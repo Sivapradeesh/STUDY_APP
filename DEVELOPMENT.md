@@ -69,10 +69,15 @@ The schema is in `supabase/migrations`, applied in order:
 | `20261226064119_note_page_cornell.sql` | Cornell paper for notebook pages |
 | `20261226072828_documents_integrity.sql` | Real file size and type from storage, locked file fields, nightly orphan-file clean-up |
 | `20261226085638_planner_reminders.sql` | Task reminder offsets and task source |
+| `20261231100201_revision_flashcards_tests.sql` | Flashcard review scheduling (`review_flashcard`, by the database clock), deck summaries, `source_message_id` on decks and practice tests with a one-save-per-AI-answer index |
 
 The Analytics page reads `study_analytics(p_from, p_to)` and the dashboard reads `study_stats(p_days)`
 (both in `search_stats_reminders`); they return only the caller's own sessions, grouped in the
 profile's time zone.
+
+Spaced repetition: `review_flashcard(card, rating)` is the only way a card's schedule changes;
+`src/lib/domain/srs.ts` repeats the same rules so the study screen can show each button's next
+interval. Change both together (`srs.test.ts` covers the TypeScript side).
 
 File names match the versions recorded in the Supabase project.
 

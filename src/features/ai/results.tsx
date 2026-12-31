@@ -19,7 +19,10 @@ import { formatDayKey } from "@/lib/utilities/dates";
 import { pluralize } from "@/lib/utilities/format";
 import { cn } from "@/lib/utils";
 
+import { fromAi } from "@/features/practice/scoring";
+
 import { Markdown } from "./markdown";
+import { SaveDeckButton, SaveTestButton } from "./save-revision";
 
 const letter = (i: number) => String.fromCharCode(65 + i);
 
@@ -374,9 +377,24 @@ function StudyPlanView({ data, subjectId }: { data: StudyPlan; subjectId: string
   );
 }
 
-export function StructuredView({ result, subjectId }: { result: StructuredResult; subjectId: string | null }) {
-  if (result.tool === "mcq") return <McqQuiz data={result.data} />;
-  if (result.tool === "flashcards") return <FlashcardDeck data={result.data} />;
-  if (result.tool === "practice_test") return <PracticeTestView data={result.data} />;
-  return <StudyPlanView data={result.data} subjectId={subjectId} />;
+export function StructuredView({ result, subjectId, messageId }: { result: StructuredResult; subjectId: string | null; messageId?: string }) {
+  if (result.tool === "study_plan") return <StudyPlanView data={result.data} subjectId={subjectId} />;
+  return (
+    <div className="space-y-4">
+      {result.tool === "mcq" && <McqQuiz data={result.data} />}
+      {result.tool === "flashcards" && <FlashcardDeck data={result.data} />}
+      {result.tool === "practice_test" && <PracticeTestView data={result.data} />}
+      {messageId && (
+        <div className="flex flex-wrap gap-2 border-t pt-4">
+          {result.tool === "flashcards" && <SaveDeckButton messageId={messageId} title={result.data.title} cards={result.data.cards} subjectId={subjectId} />}
+          {result.tool === "mcq" && (
+            <SaveTestButton messageId={messageId} title={result.data.title} questions={fromAi(result.data.questions.map((q) => ({ ...q, kind: "mcq" as const })))} subjectId={subjectId} />
+          )}
+          {result.tool === "practice_test" && (
+            <SaveTestButton messageId={messageId} title={result.data.title} description={result.data.instructions} questions={fromAi(result.data.questions)} subjectId={subjectId} />
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

@@ -38,8 +38,8 @@ A module is switched on in `src/config/features.ts` only when it is done.
 | Scanner | Done | Camera or imported photos, automatic page edges with adjustable corners, perspective correction, rotate, enhance, grey, B&W, brightness, contrast, reorder, delete, PDF to a subject/folder |
 | AI assistant | Built · Needs setup | Explain, summarise, short/detailed/revision notes, important questions, MCQ quiz, flashcards, practice tests, study plans (add to planner), explain an image, follow-up chat; works from chosen subjects, folders, PDFs and notes with citations; saved history; save as note. Needs an OpenAI, Gemini or AI Gateway key; untested until one is set |
 | Planner | Done | Tasks, assignments, projects, study tasks and exams by subject; priorities, status, repeating tasks, reminders, list/day/week/month views with drag to reschedule, assignment board, exam countdowns, dashboard card, focus on a task. Repeating reminders move on only while the app is opened |
-| Flashcards | Planned | Decks, spaced repetition. AI flashcards can already be studied in the AI assistant, but aren't saved as decks yet |
-| Practice tests | Planned | AI-generated tests from notes and documents |
+| Flashcards | Built | Decks (name, subject, colour, description); add cards one by one or paste a list; edit, suspend, reset or delete cards; spaced-repetition study (Again / Hard / Good / Easy, scheduled by the database clock, keyboard shortcuts 1–4 and Space); "study all due"; save AI flashcards as a deck (once per answer); decks go to the recycle bin |
+| Practice tests | Built | Write tests (multiple choice, short and long answers, marks, optional time limit) or save an AI quiz or practice test; take them with a timer (answers survive a reload); multiple choice marked automatically, written answers self-marked against the model answer; attempt history with score and time |
 | Analytics | Done | Daily, weekly and monthly study time for 7 days, 30 days, 90 days or 12 months; subject breakdown; time of day and day of week; sessions by timer; streak and best run; daily/weekly/monthly goal completion (counted from the day the account was created); planner items completed; chart or table; CSV report export. Built only from recorded sessions, so a new account shows an empty state, not sample numbers |
 | Journal, bookmarks, recordings | Planned | |
 
@@ -61,6 +61,7 @@ Key: **Completed**: implemented and tested. **Partially completed**: works, with
 | 9 | AI study assistant | Blocked | Built; needs `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY` or `AI_GATEWAY_API_KEY` on Vercel. Answer quality untested |
 | 10 | Planner | Completed | Repeating-task reminders move on only while the app is opened |
 | 11 | Analytics | Completed | Report export is CSV (no PDF report) |
+| 12 | Flashcards and practice tests | Completed (saving from AI: Blocked) | "Save as deck" and "Save as practice test" on AI answers are built and the duplicate guard is tested in the database, but can't be tried end to end until an AI key is set |
 
 ## Things a web app can't do (stated honestly)
 

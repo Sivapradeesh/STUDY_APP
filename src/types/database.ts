@@ -450,6 +450,7 @@ export type Database = {
       }
       flashcard_decks: {
         Row: {
+          source_message_id: string | null
           color: string
           created_at: string
           deleted_at: string | null
@@ -463,6 +464,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          source_message_id?: string | null
           color?: string
           created_at?: string
           deleted_at?: string | null
@@ -475,6 +477,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          source_message_id?: string | null
           color?: string
           created_at?: string
           deleted_at?: string | null
@@ -970,6 +973,7 @@ export type Database = {
       }
       practice_tests: {
         Row: {
+          source_message_id: string | null
           created_at: string
           description: string | null
           id: string
@@ -984,6 +988,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          source_message_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -997,6 +1002,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          source_message_id?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -1761,6 +1767,14 @@ export type Database = {
         }[]
       }
       study_analytics: { Args: { p_from: string; p_to: string }; Returns: Json }
+      review_flashcard: {
+        Args: { p_card_id: string; p_duration_ms?: number | null; p_rating: number }
+        Returns: Database["public"]["Tables"]["flashcards"]["Row"]
+      }
+      flashcard_deck_summaries: {
+        Args: Record<PropertyKey, never>
+        Returns: { deck_id: string; total: number; new_count: number; due_count: number; learning_count: number; next_due_at: string | null }[]
+      }
       study_stats: { Args: { p_days?: number }; Returns: Json }
       subject_summaries: {
         Args: { p_days?: number }

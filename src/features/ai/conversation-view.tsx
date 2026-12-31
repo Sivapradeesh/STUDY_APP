@@ -183,7 +183,7 @@ export function ConversationView({
           }
           return (
             <div key={m.id} className="rounded-2xl border bg-card p-4 sm:p-5">
-              {meta.structured ? <StructuredView result={meta.structured} subjectId={lastSubject} /> : <Markdown text={m.content} sources={meta.sources} />}
+              {meta.structured ? <StructuredView result={meta.structured} subjectId={lastSubject} messageId={m.id} /> : <Markdown text={m.content} sources={meta.sources} />}
               {meta.stopped && <p className="mt-2 text-xs text-muted-foreground">Stopped before the end.</p>}
               <Sources sources={meta.sources ?? []} />
               <AnswerActions

@@ -20,7 +20,7 @@ export function QuickActionsGrid() {
       <h2 id="quick-actions-heading" className="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
         Quick actions
       </h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-8">
         {quickActions.map(({ id, title, description, href, icon: Icon, tone }) => (
           <Link
             key={id}
