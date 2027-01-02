@@ -20,6 +20,8 @@ import {
   studyQueue,
   updateCard,
   updateDeck,
+  type CardInput,
+  type CardPatch,
   type Flashcard,
 } from "@/services/revision";
 
@@ -82,7 +84,7 @@ export function useUpdateDeck() {
 export function useAddCards() {
   const invalidate = useInvalidateRevision();
   return useMutation({
-    mutationFn: ({ deckId, cards }: { deckId: string; cards: { front: string; back: string }[] }) => addCards(getSupabase(), deckId, cards),
+    mutationFn: ({ deckId, cards }: { deckId: string; cards: CardInput[] }) => addCards(getSupabase(), deckId, cards),
     onSuccess: invalidate,
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -93,7 +95,7 @@ export function useCardActions() {
   const opts = { onSuccess: invalidate, onError: (error: unknown) => toast.error(errorMessage(error)) };
   return {
     update: useMutation({
-      mutationFn: ({ id, patch }: { id: string; patch: Pick<TablesUpdate<"flashcards">, "front" | "back" | "is_suspended"> }) => updateCard(getSupabase(), id, patch),
+      mutationFn: ({ id, patch }: { id: string; patch: CardPatch }) => updateCard(getSupabase(), id, patch),
       ...opts,
     }),
     reset: useMutation({ mutationFn: (card: Flashcard) => resetCard(getSupabase(), card.id), ...opts }),

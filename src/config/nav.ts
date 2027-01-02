@@ -16,6 +16,7 @@ import {
   CalendarCheck,
   Timer,
   Trash2,
+  Trophy,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,6 +38,7 @@ const mainNav: NavItem[] = [
   { title: "AI Assistant", href: "/ai", icon: Sparkles, feature: "ai", description: "Explain, summarise and quiz" },
   { title: "Planner", href: "/planner", icon: CalendarCheck, feature: "planner", description: "Tasks, exams and your calendar" },
   { title: "Analytics", href: "/analytics", icon: ChartNoAxesColumn, feature: "analytics", description: "Your study patterns" },
+  { title: "Achievements", href: "/achievements", icon: Trophy, feature: "achievements", description: "Badges and daily challenges" },
 ];
 
 const studyToolsNav: NavItem[] = [

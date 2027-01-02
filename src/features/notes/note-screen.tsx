@@ -42,6 +42,7 @@ import { MoveDialog, useAllFolders } from "@/features/subjects/move-dialog";
 import { pathTo } from "@/features/subjects/folder-utils";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { getSupabase } from "@/lib/supabase/client";
+import { pluralize } from "@/lib/utilities/format";
 import { cn } from "@/lib/utils";
 import type { Note } from "@/services/notes";
 import { TextNoteEditor } from "./editor/text-note-editor";
@@ -198,8 +199,15 @@ function NoteWorkspace({ loaded, reload }: { loaded: LoadedNote; reload: () => P
       if (kind === "html" && root) await exportHtml(root, title);
       else if (kind === "print" && root) printNote(root, title);
       else if (kind === "text" && editorRef.current) exportText(editorRef.current.getText({ blockSeparator: "\n" }), title);
-      else if (kind === "pdf") await notebookRef.current?.exportPdf(title);
-      else if (kind === "png") await notebookRef.current?.exportPng(title);
+      else if (kind === "pdf" || kind === "png") {
+        const result = kind === "pdf" ? await notebookRef.current?.exportPdf(title) : await notebookRef.current?.exportPng(title);
+        const missing = result?.missingPictures ?? 0;
+        if (missing > 0) {
+          toast.warning(`${pluralize(missing, "picture")} couldn't be loaded, so ${missing === 1 ? "it's" : "they're"} not in the export.`, {
+            description: "Check your connection and export again.",
+          });
+        }
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Export failed.");
     } finally {

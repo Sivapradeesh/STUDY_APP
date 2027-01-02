@@ -2,7 +2,7 @@ import "server-only";
 
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
-import { createGateway, type LanguageModel } from "ai";
+import { createGateway, type LanguageModel, type TranscriptionModel } from "ai";
 
 /**
  * Which AI provider this server uses. Keys are read only here, on the server,
@@ -55,4 +55,21 @@ export function aiModel(kind: "main" | "fast" = "main"): LanguageModel {
   if (provider === "openai") return createOpenAI({ apiKey: env("OPENAI_API_KEY") })(id);
   if (provider === "google") return createGoogleGenerativeAI({ apiKey: env("GOOGLE_GENERATIVE_AI_API_KEY") })(id);
   return createGateway({ apiKey: env("AI_GATEWAY_API_KEY") })(id);
+}
+
+/** Speech-to-text defaults per provider; AI_TRANSCRIPTION_MODEL overrides them. */
+const DEFAULT_TRANSCRIPTION: Record<AiProviderName, string> = {
+  openai: "gpt-4o-mini-transcribe",
+  google: "gemini-3.5-transcribe",
+  gateway: "openai/gpt-4o-mini-transcribe",
+};
+
+/** The speech-to-text model for lecture recordings, from the same provider and key as the rest of the AI. */
+export function aiTranscriptionModel(): TranscriptionModel {
+  const provider = configuredAiProvider();
+  if (!provider) throw new AiUnavailableError();
+  const id = env("AI_TRANSCRIPTION_MODEL") ?? DEFAULT_TRANSCRIPTION[provider];
+  if (provider === "openai") return createOpenAI({ apiKey: env("OPENAI_API_KEY") }).transcription(id);
+  if (provider === "google") return createGoogleGenerativeAI({ apiKey: env("GOOGLE_GENERATIVE_AI_API_KEY") }).transcription(id);
+  return createGateway({ apiKey: env("AI_GATEWAY_API_KEY") }).transcriptionModel(id as Parameters<ReturnType<typeof createGateway>["transcriptionModel"]>[0]);
 }

@@ -1775,6 +1775,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: { deck_id: string; total: number; new_count: number; due_count: number; learning_count: number; next_due_at: string | null }[]
       }
+      refresh_achievements: {
+        Args: Record<PropertyKey, never>
+        Returns: { code: string; progress: number; target: number; unlocked_at: string | null }[]
+      }
+      refresh_daily_challenges: {
+        Args: Record<PropertyKey, never>
+        Returns: { code: string; target: number; progress: number; completed_at: string | null; challenge_date: string }[]
+      }
+      restore_backup_rows: {
+        Args: { p_table: string; p_rows: Json; p_source_user: string | null }
+        Returns: Json
+      }
       study_stats: { Args: { p_days?: number }; Returns: Json }
       subject_summaries: {
         Args: { p_days?: number }

@@ -9,7 +9,12 @@ export type PracticeTestRow = Tables<"practice_tests">;
 export type PracticeAttempt = Tables<"practice_attempts">;
 
 /** Limits that match the database checks, so the UI can stop bad input early. */
-export const LIMITS = { deckName: 120, deckDescription: 1000, front: 5000, back: 10000, testTitle: 200, questions: 200 } as const;
+export const LIMITS = { deckName: 120, deckDescription: 1000, front: 5000, back: 10000, explanation: 10000, testTitle: 200, questions: 200 } as const;
+
+/** A card as written by the user (images are storage paths in the private note-assets bucket). */
+export type CardInput = { front: string; back: string; explanation?: string | null; front_image_path?: string | null; back_image_path?: string | null };
+/** Fields of a card the user can edit. */
+export type CardPatch = Pick<TablesUpdate<"flashcards">, "front" | "back" | "explanation" | "front_image_path" | "back_image_path" | "is_suspended">;
 /** New cards introduced per study session, so a big AI deck doesn't arrive all at once. */
 export const NEW_CARDS_PER_SESSION = 20;
 
@@ -49,7 +54,7 @@ export async function findDeckFromMessage(supabase: PulseraClient, messageId: st
 export async function createDeckWithCards(
   supabase: PulseraClient,
   deck: TablesInsert<"flashcard_decks">,
-  cards: { front: string; back: string }[],
+  cards: CardInput[],
   source: "ai" | "manual" | "import",
 ): Promise<Deck> {
   const created = await createDeck(supabase, deck);
@@ -67,16 +72,22 @@ export async function listCards(supabase: PulseraClient, deckId: string): Promis
   return unwrap(await supabase.from("flashcards").select("*").eq("deck_id", deckId).order("created_at").order("id"));
 }
 
-export async function addCards(supabase: PulseraClient, deckId: string, cards: { front: string; back: string }[], source: "ai" | "manual" | "import" = "manual") {
+export async function addCards(supabase: PulseraClient, deckId: string, cards: CardInput[], source: "ai" | "manual" | "import" = "manual") {
   const rows = cards
-    .map((c) => ({ front: c.front.trim().slice(0, LIMITS.front), back: c.back.trim().slice(0, LIMITS.back) }))
+    .map((c) => ({
+      front: c.front.trim().slice(0, LIMITS.front),
+      back: c.back.trim().slice(0, LIMITS.back),
+      explanation: c.explanation?.trim().slice(0, LIMITS.explanation) || null,
+      front_image_path: c.front_image_path ?? null,
+      back_image_path: c.back_image_path ?? null,
+    }))
     .filter((c) => c.front && c.back)
     .map((c) => ({ ...c, deck_id: deckId, source }));
   if (!rows.length) return [];
   return unwrap(await supabase.from("flashcards").insert(rows).select("*"));
 }
 
-export async function updateCard(supabase: PulseraClient, id: string, patch: Pick<TablesUpdate<"flashcards">, "front" | "back" | "is_suspended">): Promise<Flashcard> {
+export async function updateCard(supabase: PulseraClient, id: string, patch: CardPatch): Promise<Flashcard> {
   return unwrap(await supabase.from("flashcards").update(patch).eq("id", id).select("*").single());
 }
 

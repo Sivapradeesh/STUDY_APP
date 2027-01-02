@@ -3,10 +3,29 @@
 import { PAGE_HEIGHT, PAGE_WIDTH } from "@/services/notes";
 import { downloadBlob, safeFileName } from "../export";
 import { strokePath, TOOL_ALPHA, type Stroke } from "./ink";
-import { paintPage } from "./render";
+import { loadPictureOrNull, type PageImage } from "./pictures";
+import { PAPER, paintPage } from "./render";
 import { LINE_GAP } from "./templates";
 
-export type ExportPage = { template: string; strokes: Stroke[] };
+export type ExportPage = { template: string; strokes: Stroke[]; images: PageImage[] };
+/** Pictures that couldn't be loaded are left out; the count lets the caller say so. */
+export type ExportResult = { missingPictures: number };
+
+const MAX_PICTURE_SIDE = 2000;
+
+/** Re-encodes a picture as JPEG for the PDF (pdf-lib reads only JPEG and PNG), on paper-coloured background. */
+async function pictureAsJpeg(image: HTMLImageElement): Promise<Uint8Array | null> {
+  const scale = Math.min(1, MAX_PICTURE_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+}
 
 function hexToRgb01(hex: string): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -16,9 +35,11 @@ function hexToRgb01(hex: string): [number, number, number] {
 }
 
 /** A4 PDF with vector ink, so it stays sharp at any zoom and prints cleanly. */
-export async function exportNotebookPdf(pages: ExportPage[], title: string) {
+export async function exportNotebookPdf(pages: ExportPage[], title: string): Promise<ExportResult> {
   const { PDFDocument, rgb } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
+  let missingPictures = 0;
+  const embedded = new Map<string, Awaited<ReturnType<typeof pdf.embedJpg>> | null>();
   pdf.setTitle(title || "Notebook");
   pdf.setCreator("Pulsera");
   const W = 595.28;
@@ -47,6 +68,20 @@ export async function exportNotebookPdf(pages: ExportPage[], title: string) {
       for (let vx = LINE_GAP; vx < PAGE_WIDTH; vx += LINE_GAP)
         for (let vy = LINE_GAP; vy < PAGE_HEIGHT; vy += LINE_GAP) p.drawCircle({ x: vx * k, y: y(vy), size: 0.8, color: line });
     }
+    // Pictures go between the paper and the ink, as on screen.
+    for (const image of page.images) {
+      if (!embedded.has(image.path)) {
+        const picture = await loadPictureOrNull(image.path);
+        const jpeg = picture ? await pictureAsJpeg(picture) : null;
+        embedded.set(image.path, jpeg ? await pdf.embedJpg(jpeg) : null);
+      }
+      const embed = embedded.get(image.path);
+      if (!embed) {
+        missingPictures += 1;
+        continue;
+      }
+      p.drawImage(embed, { x: image.x * k, y: H - (image.y + image.h) * k, width: image.w * k, height: image.h * k });
+    }
     for (const stroke of page.strokes) {
       const d = strokePath(stroke);
       if (!d) continue;
@@ -56,15 +91,19 @@ export async function exportNotebookPdf(pages: ExportPage[], title: string) {
   }
   const bytes = await pdf.save();
   downloadBlob(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(title)}.pdf`);
+  return { missingPictures };
 }
 
 /** One page as a PNG at full page resolution. */
-export async function exportPagePng(page: ExportPage, title: string, pageNumber: number) {
+export async function exportPagePng(page: ExportPage, title: string, pageNumber: number): Promise<ExportResult> {
+  const loaded = await Promise.all(page.images.map(async (image) => ({ image, picture: await loadPictureOrNull(image.path) })));
+  const pictures = loaded.flatMap(({ image, picture }) => (picture ? [{ x: image.x, y: image.y, w: image.w, h: image.h, image: picture }] : []));
   const canvas = document.createElement("canvas");
   canvas.width = PAGE_WIDTH;
   canvas.height = PAGE_HEIGHT;
-  paintPage(canvas.getContext("2d")!, page.template, page.strokes, 1);
+  paintPage(canvas.getContext("2d")!, page.template, page.strokes, 1, pictures);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("Your browser couldn't create the image.");
   downloadBlob(blob, `${safeFileName(title)} - page ${pageNumber}.png`);
+  return { missingPictures: loaded.length - pictures.length };
 }

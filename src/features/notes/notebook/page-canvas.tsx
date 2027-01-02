@@ -1,13 +1,15 @@
 "use client";
 
-import { memo, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { PAGE_HEIGHT, PAGE_WIDTH } from "@/services/notes";
 import { eraseArea, eraseWhole, roundPoint, type Stroke } from "./ink";
-import { drawStroke, paintPage } from "./render";
+import { PictureLayer, type PictureDrag } from "./picture-layer";
+import { usePictures, type PageImage, type PictureEntry } from "./pictures";
+import { drawStroke, paintPage, type PaintPicture } from "./render";
 import { fingerDrawsNow, useInkSettings } from "./use-ink-settings";
 
-export type PageView = { id: string; number: number; template: string; strokes: Stroke[] };
+export type PageView = { id: string; number: number; template: string; strokes: Stroke[]; images: PageImage[] };
 
 const MAX_PIXEL_WIDTH = 2480;
 const newId = () => crypto.randomUUID().slice(0, 12);
@@ -17,19 +19,26 @@ type Props = {
   page: PageView;
   width: number;
   editable: boolean;
+  /** The selected picture on this page (Select tool), if any. */
+  selectedImageId: string | null;
   onCommit: (pageId: string, before: Stroke[], after: Stroke[]) => void;
+  onImagesChange: (pageId: string, before: PageImage[], after: PageImage[]) => void;
+  onSelectImage: (pageId: string, imageId: string | null) => void;
   onTouchPan: (dx: number, dy: number) => void;
   onPinch: (factor: number, done: boolean) => void;
 };
 
 /**
- * One handwritten page: a canvas with paper and finished ink, and an overlay
- * canvas for the stroke being drawn. Canvases exist only while the page is near
- * the screen, so long notebooks stay light on memory.
+ * One handwritten page: a canvas with paper, pictures and finished ink, and an
+ * overlay canvas for the stroke being drawn. Canvases exist only while the page
+ * is near the screen, so long notebooks stay light on memory.
  */
 export const PageCanvas = memo(function PageCanvas(props: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
+  const [drag, setDrag] = useState<PictureDrag | null>(null);
+  const selecting = useInkSettings((s) => s.tool === "select") && props.editable;
+  const pictures = usePictures(props.page.images, near);
 
   useEffect(() => {
     const el = holder.current;
@@ -41,19 +50,43 @@ export const PageCanvas = memo(function PageCanvas(props: Props) {
 
   const height = (props.width * PAGE_HEIGHT) / PAGE_WIDTH;
   return (
-    <div
-      ref={holder}
-      className="relative mx-auto overflow-hidden rounded-sm bg-[#fdfcf8] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_8px_24px_-12px_rgba(0,0,0,0.25)]"
-      style={{ width: props.width, height }}
-      role="img"
-      aria-label={`Page ${props.page.number}`}
-    >
-      {near && <Surface {...props} height={height} />}
+    <div ref={holder} data-page-surface={props.page.id} className="relative mx-auto" style={{ width: props.width, height }}>
+      <div
+        className="absolute inset-0 overflow-hidden rounded-sm bg-[#fdfcf8] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_8px_24px_-12px_rgba(0,0,0,0.25)]"
+        role="img"
+        aria-label={`Page ${props.page.number}`}
+      >
+        {near && <Surface {...props} height={height} pictures={pictures} hiddenImageId={drag?.id ?? null} />}
+      </div>
+      {near && selecting && (
+        <PictureLayer
+          pageId={props.page.id}
+          pageNumber={props.page.number}
+          images={props.page.images}
+          pictures={pictures}
+          width={props.width}
+          selectedId={props.selectedImageId}
+          drag={drag}
+          onDrag={setDrag}
+          onSelect={props.onSelectImage}
+          onChange={props.onImagesChange}
+        />
+      )}
     </div>
   );
 });
 
-function Surface({ page, width, height, editable, onCommit, onTouchPan, onPinch }: Props & { height: number }) {
+function Surface({
+  page,
+  width,
+  height,
+  editable,
+  pictures,
+  hiddenImageId,
+  onCommit,
+  onTouchPan,
+  onPinch,
+}: Props & { height: number; pictures: Map<string, PictureEntry>; hiddenImageId: string | null }) {
   const baseRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
   const isPenStroke = useRef(false);
@@ -68,12 +101,30 @@ function Surface({ page, width, height, editable, onCommit, onTouchPan, onPinch 
     strokesRef.current = page.strokes;
   }, [page.strokes]);
 
-  // Paper and committed ink.
+  // Pictures sit between the paper and the ink. One being dragged is hidden here
+  // (it follows the pointer in the picture layer instead).
+  const paintPictures = useMemo<PaintPicture[]>(
+    () =>
+      page.images
+        .filter((image) => image.id !== hiddenImageId)
+        .map((image) => {
+          const entry = pictures.get(image.path);
+          return { x: image.x, y: image.y, w: image.w, h: image.h, image: entry?.status === "ready" ? entry.image : null, failed: entry?.status === "error" };
+        }),
+    [page.images, pictures, hiddenImageId],
+  );
+  const picturesRef = useRef(paintPictures);
   useEffect(() => {
+    picturesRef.current = paintPictures;
+  }, [paintPictures]);
+
+  // Paper, pictures and committed ink. Painted before the browser shows the frame,
+  // so a dropped picture never blinks.
+  useLayoutEffect(() => {
     const canvas = baseRef.current;
     if (!canvas || !pixelWidth) return;
-    paintPage(canvas.getContext("2d")!, page.template, page.strokes, scale);
-  }, [page.template, page.strokes, pixelWidth, scale]);
+    paintPage(canvas.getContext("2d")!, page.template, page.strokes, scale, paintPictures);
+  }, [page.template, page.strokes, paintPictures, pixelWidth, scale]);
 
   // Pointer handling lives in refs so drawing never waits for React.
   const drawing = useRef<{
@@ -123,7 +174,7 @@ function Surface({ page, width, height, editable, onCommit, onTouchPan, onPinch 
         drawStroke(ctx, d.stroke, true);
       } else {
         const base = baseRef.current?.getContext("2d");
-        if (base) paintPage(base, page.template, d.working, scale);
+        if (base) paintPage(base, page.template, d.working, scale, picturesRef.current);
       }
     };
 
@@ -165,7 +216,7 @@ function Surface({ page, width, height, editable, onCommit, onTouchPan, onPinch 
       clearLive();
       if (!commit) {
         const base = baseRef.current?.getContext("2d");
-        if (base) paintPage(base, page.template, strokesRef.current, scale);
+        if (base) paintPage(base, page.template, strokesRef.current, scale, picturesRef.current);
         return;
       }
       if (d.kind === "ink" && d.stroke.p.length >= 3) {
@@ -190,7 +241,7 @@ function Surface({ page, width, height, editable, onCommit, onTouchPan, onPinch 
         }
         if (!editable || !fingerDrawsNow(useInkSettings.getState())) return; // finger pans instead
       }
-      if (!editable || drawing.current) return;
+      if (!editable || drawing.current || s.tool === "select") return;
       if (event.pointerType === "mouse" && event.button !== 0) return;
 
       try {
@@ -282,7 +333,7 @@ function Surface({ page, width, height, editable, onCommit, onTouchPan, onPinch 
         width={pixelWidth}
         height={pixelHeight}
         className="absolute inset-0 touch-none select-none"
-        style={{ width, height, cursor: !editable ? "default" : tool === "eraser" ? "none" : "crosshair" }}
+        style={{ width, height, cursor: !editable || tool === "select" ? "default" : tool === "eraser" ? "none" : "crosshair" }}
       />
     </>
   );

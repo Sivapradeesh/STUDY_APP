@@ -30,7 +30,7 @@ export type DocumentSummary = Pick<
 >;
 
 export type DocumentScope = { subjectId?: string | null; folderId?: string | null };
-export type DocumentSource = "upload" | "scan" | "pdf_tool" | "conversion";
+export type DocumentSource = "upload" | "scan" | "pdf_tool" | "conversion" | "recording";
 
 export const DOCUMENTS_BUCKET = "documents";
 
@@ -155,4 +155,36 @@ export async function listConversions(supabase: PulseraClient, userId: string, l
 
 export async function deleteConversion(supabase: PulseraClient, id: string) {
   unwrap(await supabase.from("document_conversion_history").delete().eq("id", id));
+}
+
+/** The words stored for a file and where they came from (PDF text, OCR, transcript). Loaded only when shown. */
+export async function getDocumentTextWithSource(supabase: PulseraClient, id: string): Promise<{ text: string | null; source: string | null }> {
+  const row = unwrapMaybe(await supabase.from("documents").select("extracted_text, text_source").eq("id", id).maybeSingle());
+  return { text: row?.extracted_text ?? null, source: row?.text_source ?? null };
+}
+
+/** Stores corrected or newly read words for a file, so search and AI use them. */
+export async function saveDocumentText(supabase: PulseraClient, id: string, text: string, source: "ocr" | "transcript" | "pdf" | "plain"): Promise<DocumentSummary> {
+  const value = text.trim().slice(0, 400_000);
+  return unwrap(
+    await supabase
+      .from("documents")
+      .update({ extracted_text: value || null, text_source: value ? source : null })
+      .eq("id", id)
+      .select(DOCUMENT_LIST_COLUMNS)
+      .single(),
+  );
+}
+
+/** The biggest files still in the library (not in the recycle bin), largest first. */
+export async function largestDocuments(supabase: PulseraClient, userId: string, limit = 8) {
+  return unwrap(
+    await supabase
+      .from("documents")
+      .select("id, name, kind, size_bytes, created_at")
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .order("size_bytes", { ascending: false })
+      .limit(limit),
+  );
 }

@@ -6,7 +6,7 @@
 export type DocumentKind = "pdf" | "word" | "presentation" | "spreadsheet" | "text" | "image" | "audio" | "other";
 
 type TypeInfo = { mime: string; kind: DocumentKind; label: string; signature: Signature };
-type Signature = "pdf" | "png" | "jpeg" | "webp" | "zip" | "ole" | "text";
+type Signature = "pdf" | "png" | "jpeg" | "webp" | "zip" | "ole" | "text" | "webm" | "ogg" | "mp3" | "mp4" | "wav";
 
 export const FILE_TYPES: Record<string, TypeInfo> = {
   pdf: { mime: "application/pdf", kind: "pdf", label: "PDF", signature: "pdf" },
@@ -21,6 +21,11 @@ export const FILE_TYPES: Record<string, TypeInfo> = {
   jpeg: { mime: "image/jpeg", kind: "image", label: "JPG image", signature: "jpeg" },
   png: { mime: "image/png", kind: "image", label: "PNG image", signature: "png" },
   webp: { mime: "image/webp", kind: "image", label: "WebP image", signature: "webp" },
+  mp3: { mime: "audio/mpeg", kind: "audio", label: "MP3 audio", signature: "mp3" },
+  m4a: { mime: "audio/mp4", kind: "audio", label: "M4A audio", signature: "mp4" },
+  wav: { mime: "audio/wav", kind: "audio", label: "WAV audio", signature: "wav" },
+  webm: { mime: "audio/webm", kind: "audio", label: "WebM audio", signature: "webm" },
+  ogg: { mime: "audio/ogg", kind: "audio", label: "OGG audio", signature: "ogg" },
 };
 
 /** For `<input accept>`: extensions plus MIME types (some phones only match one). */
@@ -31,8 +36,9 @@ export const DOCUMENT_ACCEPT = [
 
 export const IMAGE_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
 export const PDF_ACCEPT = ".pdf,application/pdf";
+export const AUDIO_ACCEPT = ".mp3,.m4a,.wav,.webm,.ogg,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/webm,audio/ogg";
 
-export const SUPPORTED_LIST = "PDF, Word, PowerPoint, Excel, TXT, JPG, PNG and WebP";
+export const SUPPORTED_LIST = "PDF, Word, PowerPoint, Excel, TXT, JPG, PNG, WebP and audio (MP3, M4A, WAV, WebM, OGG)";
 
 export function extensionOf(name: string): string {
   const match = /\.([a-z0-9]{1,10})$/i.exec(name.trim());
@@ -88,6 +94,17 @@ function matchesSignature(bytes: Uint8Array, signature: Signature): boolean {
       return startsWith(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
     case "text":
       return looksLikeText(bytes);
+    case "webm":
+      return startsWith(bytes, [0x1a, 0x45, 0xdf, 0xa3]);
+    case "ogg":
+      return startsWith(bytes, [0x4f, 0x67, 0x67, 0x53]);
+    case "mp3":
+      // An ID3 tag, or straight into an MPEG audio frame (11 sync bits).
+      return startsWith(bytes, [0x49, 0x44, 0x33]) || (bytes.length > 1 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+    case "mp4":
+      return startsWith(bytes, [0x66, 0x74, 0x79, 0x70], 4);
+    case "wav":
+      return startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x41, 0x56, 0x45], 8);
   }
 }
 
@@ -123,11 +140,11 @@ export function checkFileType(name: string, head: Uint8Array): CheckedType {
   if (matchesSignature(head, info.signature)) {
     return { ext: ext === "jpeg" ? "jpg" : ext, mime: info.mime, kind: info.kind, label: info.label };
   }
-  if (info.kind === "image") {
-    for (const real of ["jpg", "png", "webp"] as const) {
-      const realInfo = FILE_TYPES[real];
-      if (matchesSignature(head, realInfo.signature)) return { ext: real, mime: realInfo.mime, kind: "image", label: realInfo.label };
-    }
+  // Images and audio with the wrong extension are kept under their real type.
+  const family = info.kind === "image" ? (["jpg", "png", "webp"] as const) : info.kind === "audio" ? (["mp3", "m4a", "wav", "webm", "ogg"] as const) : [];
+  for (const real of family) {
+    const realInfo = FILE_TYPES[real];
+    if (matchesSignature(head, realInfo.signature)) return { ext: real, mime: realInfo.mime, kind: realInfo.kind, label: realInfo.label };
   }
   throw new UnsupportedFileError(`This file isn't a valid ${info.label} file, or it is damaged.`);
 }

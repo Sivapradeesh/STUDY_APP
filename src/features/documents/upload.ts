@@ -38,7 +38,7 @@ export function describeCheck(check: UploadCheck): string | null {
   return null;
 }
 
-export type ExtractedText = { text: string | null; pageCount: number | null; textSource: "pdf" | "plain" | null };
+export type ExtractedText = { text: string | null; pageCount: number | null; textSource: "pdf" | "plain" | "ocr" | "transcript" | null };
 
 /**
  * Reads the words inside PDFs and text files so search can find them. Runs on
@@ -75,6 +75,8 @@ export type StoreOptions = {
   onProgress?: (fraction: number) => void;
   /** Lets the caller cancel the upload. */
   onHandle?: (handle: UploadHandle) => void;
+  /** Words already read from the file (a live transcript, OCR), stored for search instead of extracting again. */
+  text?: { text: string; source: "ocr" | "transcript" } | null;
 };
 
 /** Uploads a prepared file and records it. Removes the stored file if the record can't be saved. */
@@ -84,7 +86,10 @@ export async function storeDocument(file: PreparedFile, options: StoreOptions): 
   const problem = describeCheck(check);
   if (problem) throw new AppError(problem);
 
-  const extracted = await extractForSearch(file.blob, file.type);
+  const given = options.text?.text.trim() ? options.text : null;
+  const extracted: ExtractedText = given
+    ? { text: given.text.slice(0, 400_000), pageCount: file.type.kind === "pdf" ? (await extractForSearch(file.blob, file.type)).pageCount : null, textSource: given.source }
+    : await extractForSearch(file.blob, file.type);
   const path = documentPath(options.userId, file.type.ext);
   const handle = resumableUpload(DOCUMENTS_BUCKET, path, file.blob, file.type.mime, options.onProgress);
   options.onHandle?.(handle);

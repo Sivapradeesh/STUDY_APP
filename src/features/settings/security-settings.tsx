@@ -19,6 +19,7 @@ import { PasswordInput, PasswordStrength } from "@/features/auth/password-input"
 import { emailSchema, newPasswordSchema } from "@/features/auth/schemas";
 import { getSupabase } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/supabase/errors";
+import { AppLockSettings } from "@/features/security/app-lock-settings";
 import { SettingsCard } from "./settings-card";
 
 const PROVIDER_LABEL: Record<string, string> = { email: "Email and password", google: "Google" };
@@ -52,6 +53,8 @@ export function SecuritySettings() {
       >
         <PasswordForm email={user?.email ?? ""} requireCurrent={hasPassword} />
       </SettingsCard>
+
+      <AppLockSettings />
 
       <SessionsCard />
     </div>

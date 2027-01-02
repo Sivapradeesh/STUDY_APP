@@ -17,9 +17,10 @@ export const features = {
   flashcards: true,
   practice: true,
   analytics: true,
-  journal: false,
-  bookmarks: false,
-  recordings: false,
+  achievements: true,
+  journal: true,
+  bookmarks: true,
+  recordings: true,
   trash: true,
   settings: true,
 } as const;

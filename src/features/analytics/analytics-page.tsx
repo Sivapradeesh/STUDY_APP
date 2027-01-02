@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck, CheckCircle2, ChartNoAxesColumn, Clock, Download, Flame, Target, Timer } from "lucide-react";
+import { CalendarCheck, CheckCircle2, ChartNoAxesColumn, Clock, Download, FileDown, Flame, Target, Timer } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { subjectColor } from "@/config/subject-appearance";
@@ -23,7 +24,7 @@ import { useSubjects } from "@/features/subjects/hooks";
 import { useProfile, useTimeZone } from "@/hooks/use-profile";
 import { qk } from "@/lib/query-keys";
 import { getSupabase } from "@/lib/supabase/client";
-import { dayKey, todayKey } from "@/lib/utilities/dates";
+import { dayKey, formatDayKey, todayKey } from "@/lib/utilities/dates";
 import { formatDuration, pluralize } from "@/lib/utilities/format";
 import { cn } from "@/lib/utils";
 import { fetchStudyAnalytics, type StudyAnalytics } from "@/services/stats";
@@ -104,6 +105,32 @@ export function AnalyticsPage() {
   };
 
   const activeGrouping = grouping ?? defaultGrouping(range);
+  const [makingPdf, setMakingPdf] = useState(false);
+
+  const exportPdf = async () => {
+    if (!analytics.data) return;
+    setMakingPdf(true);
+    try {
+      const { buildPdfReport } = await import("./pdf-report");
+      const bytes = await buildPdfReport({
+        data: analytics.data,
+        rangeLabel: RANGES.find((r) => r.value === range)?.label ?? "",
+        grouping: activeGrouping,
+        goals: goalResults,
+        tasksCompleted: tasksDone.isPending ? null : tasksDone.count,
+        streak: stats.data ? { current: stats.data.streak_current, longest: stats.data.streak_longest } : null,
+        subjectName,
+        formatDay: (key) => formatDayKey(key, { day: "numeric", month: "short", year: "numeric" }),
+        generatedLabel: new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: zone }),
+      });
+      downloadBlob(new Blob([bytes as BlobPart], { type: "application/pdf" }), `pulsera-report-${from}-to-${to}.pdf`);
+      toast.success("PDF report downloaded");
+    } catch {
+      toast.error("The PDF report couldn't be created. Try again, or export a CSV instead.");
+    } finally {
+      setMakingPdf(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -132,6 +159,9 @@ export function AnalyticsPage() {
             </ToggleGroup>
             <Button variant="outline" size="sm" onClick={exportReport} disabled={!analytics.data}>
               <Download /> Export CSV
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void exportPdf()} disabled={!analytics.data || makingPdf}>
+              {makingPdf ? <Spinner /> : <FileDown />} Export PDF
             </Button>
           </>
         }

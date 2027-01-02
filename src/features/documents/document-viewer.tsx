@@ -3,6 +3,7 @@
 import { ArrowLeft, CloudOff, Download, EllipsisVertical, FileType2, Minus, Plus, Sparkles, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
@@ -13,16 +14,19 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { features } from "@/config/features";
+import { PdfBookmarkControls } from "@/features/bookmarks/pdf-page-bookmarks";
 import { folderHref } from "@/features/subjects/folder-tree";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { kindLabel } from "@/lib/files/file-types";
+import { qk } from "@/lib/query-keys";
 import { getSupabase } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/supabase/errors";
 import { formatBytes } from "@/lib/utilities/format";
-import type { DocumentSummary } from "@/services/documents";
+import { signedUrl, type DocumentSummary } from "@/services/documents";
 import { documentHref, useDocumentActions } from "./document-actions";
 import { DocumentMenuItems } from "./document-card";
 import { DocumentIcon } from "./document-icon";
+import { DocumentTextPanel, OcrAction, TranscribeAction } from "./document-text";
 import { useDocument, useDocumentBlob, useMarkOpened } from "./hooks";
 import { PdfPageCanvas, usePdfDocument } from "./pdf-canvas";
 import { useDocumentLocation } from "./documents-page";
@@ -110,6 +114,51 @@ function Missing({ text }: { text: string }) {
 }
 
 function Preview({ doc, offline }: { doc: DocumentSummary; offline: boolean }) {
+  if (doc.kind === "audio") return <AudioPreview doc={doc} offline={offline} />;
+  return <FilePreview doc={doc} offline={offline} />;
+}
+
+function AudioPreview({ doc, offline }: { doc: DocumentSummary; offline: boolean }) {
+  return (
+    <div>
+      <div className="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:p-5">
+        <DocumentIcon kind="audio" size="lg" className="hidden sm:flex" />
+        <div className="min-w-0 flex-1">{offline ? <OfflineAudio doc={doc} /> : <StreamedAudio doc={doc} />}</div>
+      </div>
+      <DocumentTextPanel
+        doc={doc}
+        offline={offline}
+        source="transcript"
+        title="Transcript"
+        emptyText="No transcript yet."
+        action={(_, hasText) => <TranscribeAction doc={doc} hasText={hasText} />}
+      />
+    </div>
+  );
+}
+
+/** Plays straight from private storage through a short-lived link, so long lectures start at once. */
+function StreamedAudio({ doc }: { doc: DocumentSummary }) {
+  const url = useQuery({ queryKey: qk.signedUrl("documents", doc.storage_path), queryFn: () => signedUrl(getSupabase(), doc.storage_path, 3600), staleTime: 50 * 60_000 });
+  if (url.isError) return <p className="text-destructive text-sm">The recording couldn&apos;t be loaded. {errorMessage(url.error)}</p>;
+  if (!url.data) return <Skeleton className="h-12" />;
+  return <audio controls src={url.data} className="w-full" preload="metadata" />;
+}
+
+function OfflineAudio({ doc }: { doc: DocumentSummary }) {
+  const blob = useDocumentBlob(doc);
+  if (blob.isError) return <p className="text-destructive text-sm">This recording isn&apos;t saved on this device.</p>;
+  if (!blob.data) return <Skeleton className="h-12" />;
+  return <BlobAudio blob={blob.data} />;
+}
+
+function BlobAudio({ blob }: { blob: Blob }) {
+  const url = useObjectUrl(blob);
+  if (!url) return <Skeleton className="h-12" />;
+  return <audio controls src={url} className="w-full" preload="metadata" />;
+}
+
+function FilePreview({ doc, offline }: { doc: DocumentSummary; offline: boolean }) {
   const previewable = doc.kind === "pdf" || doc.kind === "image" || doc.kind === "text";
   const blob = useDocumentBlob(previewable ? doc : null);
   if (!previewable) return <OfficePreview doc={doc} offline={offline} />;
@@ -122,8 +171,43 @@ function Preview({ doc, offline }: { doc: DocumentSummary; offline: boolean }) {
       </Alert>
     );
   }
-  if (doc.kind === "pdf") return <PdfPreview blob={blob.data} />;
-  if (doc.kind === "image") return <ImagePreview blob={blob.data} name={doc.name} />;
+  if (doc.kind === "pdf") {
+    // A PDF without a text layer is usually a scan: offer to read it with OCR.
+    const needsOcr = doc.text_source === null || doc.text_source === "ocr";
+    return (
+      <>
+        {needsOcr && (
+          <div className="-mt-4 mb-4">
+            <DocumentTextPanel
+              doc={doc}
+              offline={offline}
+              source="ocr"
+              title="Text in this PDF"
+              emptyText="This PDF has no text layer (it's probably a scan), so search and AI can't read it yet. OCR reads printed English text on this device."
+              action={(store, hasText) => <OcrAction doc={doc} hasText={hasText} store={store} />}
+              collapsible
+            />
+          </div>
+        )}
+        <PdfPreview blob={blob.data} doc={doc} offline={offline} />
+      </>
+    );
+  }
+  if (doc.kind === "image") {
+    return (
+      <>
+        <ImagePreview blob={blob.data} name={doc.name} />
+        <DocumentTextPanel
+          doc={doc}
+          offline={offline}
+          source="ocr"
+          title="Text in this image"
+          emptyText="No text has been read from this image yet. OCR reads printed English text on this device; nothing is uploaded."
+          action={(store, hasText) => <OcrAction doc={doc} hasText={hasText} store={store} />}
+        />
+      </>
+    );
+  }
   return <TextPreview blob={blob.data} />;
 }
 
@@ -132,12 +216,45 @@ const subscribeWidth = (callback: () => void) => {
   return () => window.removeEventListener("resize", callback);
 };
 
-function PdfPreview({ blob }: { blob: Blob }) {
+function scrollToPage(page: number, behavior: ScrollBehavior = "smooth") {
+  document.getElementById(`pdf-page-${page}`)?.scrollIntoView({ block: "start", behavior });
+}
+
+function PdfPreview({ blob, doc, offline }: { blob: Blob; doc: DocumentSummary; offline: boolean }) {
   const { pdf, error, aspect } = usePdfDocument(blob);
   const container = useRef<HTMLDivElement>(null);
   const viewportWidth = useSyncExternalStore(subscribeWidth, () => window.innerWidth, () => 1024);
   const [zoom, setZoom] = useState(1);
   const [fitWidth, setFitWidth] = useState(800);
+  const [currentPage, setCurrentPage] = useState(1);
+  const requestedPage = Number(useSearchParams().get("page")) || 0;
+  const numPages = pdf?.numPages ?? 0;
+
+  // The page crossing the middle of the screen counts as the page being read.
+  useEffect(() => {
+    if (!numPages || !container.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.find((e) => e.isIntersecting);
+        if (hit) setCurrentPage(Number((hit.target as HTMLElement).dataset.page));
+      },
+      { rootMargin: "-45% 0px -54% 0px" },
+    );
+    container.current.querySelectorAll("[data-page]").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [numPages, fitWidth, zoom]);
+
+  // `?page=` (from a bookmark or search) opens the PDF at that page.
+  useEffect(() => {
+    if (!numPages || requestedPage < 1 || requestedPage > numPages) return;
+    const first = requestAnimationFrame(() => scrollToPage(requestedPage, "auto"));
+    // Pages above may settle to their real height once drawn; land on the page again.
+    const again = window.setTimeout(() => scrollToPage(requestedPage, "auto"), 600);
+    return () => {
+      cancelAnimationFrame(first);
+      window.clearTimeout(again);
+    };
+  }, [numPages, requestedPage]);
 
   useEffect(() => {
     const el = container.current;
@@ -168,7 +285,15 @@ function PdfPreview({ blob }: { blob: Blob }) {
         <Button variant="ghost" size="icon-sm" onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))} disabled={zoom >= 3} aria-label="Zoom in">
           <Plus />
         </Button>
-        <span className="text-muted-foreground ml-2 text-sm">{pdf ? `${pdf.numPages} ${pdf.numPages === 1 ? "page" : "pages"}` : ""}</span>
+        <span className="text-muted-foreground tabular ml-2 text-sm" aria-live="polite">
+          {pdf ? (pdf.numPages > 1 ? `Page ${currentPage} of ${pdf.numPages}` : "1 page") : ""}
+        </span>
+        {pdf && features.bookmarks && !offline && (
+          <>
+            <span className="bg-border mx-1 h-5 w-px" aria-hidden />
+            <PdfBookmarkControls doc={doc} page={currentPage} numPages={pdf.numPages} onJump={(p) => scrollToPage(p)} />
+          </>
+        )}
       </div>
       <div ref={container} className="bg-muted/60 overflow-x-auto rounded-xl p-2 sm:p-4">
         {!pdf ? (
@@ -178,7 +303,9 @@ function PdfPreview({ blob }: { blob: Blob }) {
         ) : (
           <div className="mx-auto flex w-max flex-col items-center gap-3">
             {Array.from({ length: pdf.numPages }, (_, i) => (
-              <PdfPageCanvas key={i} pdf={pdf} pageNumber={i + 1} width={width} aspect={aspect} eager={i === 0} />
+              <div key={i} id={`pdf-page-${i + 1}`} data-page={i + 1} className="scroll-mt-32">
+                <PdfPageCanvas pdf={pdf} pageNumber={i + 1} width={width} aspect={aspect} eager={i === 0 || i + 1 === requestedPage} />
+              </div>
             ))}
           </div>
         )}

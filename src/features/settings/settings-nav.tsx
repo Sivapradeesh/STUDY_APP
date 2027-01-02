@@ -9,6 +9,7 @@ const ITEMS = [
   { href: "/settings", label: "Profile" },
   { href: "/settings/preferences", label: "Preferences" },
   { href: "/settings/security", label: "Sign-in & security" },
+  { href: "/settings/storage", label: "Storage" },
   { href: "/settings/data", label: "Data & privacy" },
 ];
 

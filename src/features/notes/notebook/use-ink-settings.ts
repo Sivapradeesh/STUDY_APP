@@ -5,7 +5,9 @@ import { persist } from "zustand/middleware";
 
 import type { InkTool } from "./ink";
 
-export type Tool = InkTool | "eraser";
+/** "select" moves and resizes pictures instead of writing. */
+export type Tool = InkTool | "eraser" | "select";
+type SizedTool = InkTool | "eraser";
 export type EraserMode = "stroke" | "area";
 
 export const INK_COLORS = ["#1f2937", "#2563eb", "#dc2626", "#16a34a", "#9333ea", "#ea580c"];
@@ -14,7 +16,7 @@ export const HIGHLIGHT_COLORS = ["#facc15", "#4ade80", "#f472b6", "#60a5fa", "#f
 type InkSettings = {
   tool: Tool;
   colors: Record<InkTool, string>;
-  sizes: Record<Tool, number>;
+  sizes: Record<SizedTool, number>;
   eraserMode: EraserMode;
   /** null = decide automatically (finger draws until a pen is used). */
   fingerDraws: boolean | null;
@@ -39,10 +41,14 @@ export const useInkSettings = create<InkSettings>()(
       setTool: (tool) => set({ tool }),
       setColor: (color) => {
         const tool = get().tool;
-        if (tool === "eraser") return;
+        if (tool === "eraser" || tool === "select") return;
         set({ colors: { ...get().colors, [tool]: color } });
       },
-      setSize: (size) => set({ sizes: { ...get().sizes, [get().tool]: size } }),
+      setSize: (size) => {
+        const tool = get().tool;
+        if (tool === "select") return;
+        set({ sizes: { ...get().sizes, [tool]: size } });
+      },
       setEraserMode: (eraserMode) => set({ eraserMode }),
       setFingerDraws: (fingerDraws) => set({ fingerDraws }),
       markPenSeen: () => {

@@ -6,7 +6,9 @@ import {
   EllipsisVertical,
   Hand,
   Highlighter,
+  ImagePlus,
   Minus,
+  MousePointer2,
   PencilLine,
   PenLine,
   Plus,
@@ -14,7 +16,7 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ComponentType, type RefObject } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -35,24 +37,27 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useUserId } from "@/features/auth/auth-provider";
 import type { LocalPage } from "@/lib/offline/db";
 import { flushPage, getLocalPages, isNetworkError, mergePages, writeLocalPage } from "@/lib/offline/note-sync";
 import { qk } from "@/lib/query-keys";
+import { NOTE_IMAGE_TYPES, removeNoteAssets, uploadNoteImage } from "@/lib/storage/note-images";
 import { getSupabase } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/supabase/errors";
 import { cn } from "@/lib/utils";
-import { addPage, deletePage, listPages, reorderPages, type Note } from "@/services/notes";
+import { addPage, deletePage, listPages, PAGE_HEIGHT, PAGE_WIDTH, reorderPages, type Note } from "@/services/notes";
 import type { Json } from "@/types/database";
-import { exportNotebookPdf, exportPagePng } from "./export";
+import { exportNotebookPdf, exportPagePng, type ExportResult } from "./export";
 import { parseStrokes, type Stroke } from "./ink";
 import { PageCanvas, type PageView } from "./page-canvas";
+import { loadPicture, parseImages, placePicture, type PageImage } from "./pictures";
 import { PAGE_TEMPLATES } from "./templates";
 import { fingerDrawsNow, HIGHLIGHT_COLORS, INK_COLORS, useInkSettings, type Tool } from "./use-ink-settings";
 
 export type NotebookHandle = {
   flush: () => Promise<void>;
-  exportPdf: (title: string) => Promise<void>;
-  exportPng: (title: string) => Promise<void>;
+  exportPdf: (title: string) => Promise<ExportResult>;
+  exportPng: (title: string) => Promise<ExportResult>;
 };
 
 type Loaded = { pages: LocalPage[]; offline: boolean };
@@ -87,11 +92,16 @@ export function NotebookEditor({ note, handleRef, offline }: { note: Note; handl
   return <Notebook key={pages.dataUpdatedAt} noteId={note.id} initial={pages.data.pages} handleRef={handleRef} offline={offline || pages.data.offline} />;
 }
 
-type HistoryEntry = { pageId: string; before: Stroke[]; after: Stroke[] };
+type Content = { strokes: Stroke[]; images: PageImage[] };
+/** One undo step: the parts of a page it changed, before and after. */
+type HistoryEntry = { pageId: string; before: Partial<Content>; after: Partial<Content> };
 type SaveStatus = "saved" | "saving" | "offline" | "error";
+type Selection = { pageId: string; imageId: string };
+
+const newImageId = () => crypto.randomUUID().slice(0, 12);
 
 function toView(page: LocalPage): PageView {
-  return { id: page.id, number: page.pageNumber, template: page.template, strokes: parseStrokes(page.strokes) };
+  return { id: page.id, number: page.pageNumber, template: page.template, strokes: parseStrokes(page.strokes), images: parseImages(page.images) };
 }
 
 function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; initial: LocalPage[]; handleRef: RefObject<NotebookHandle | null>; offline: boolean }) {
@@ -103,6 +113,11 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<PageView | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [selected, setSelected] = useState<Selection | null>(null);
+  const [adding, setAdding] = useState(false);
+  const userId = useUserId();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const insertTarget = useRef<string | null>(null);
   const undo = useRef<HistoryEntry[]>([]);
   const redo = useRef<HistoryEntry[]>([]);
   const [hist, setHist] = useState({ undo: 0, redo: 0 });
@@ -139,11 +154,15 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
   }, []);
 
   const queueSave = useCallback(
-    (pageId: string, strokes: Stroke[], template: string) => {
+    (pageId: string, content: Content & { template: string }) => {
       const base = bases.current.get(pageId);
       if (!base) return;
       const write = (chains.current.get(pageId) ?? Promise.resolve()).then(async () => {
-        const next = await writeLocalPage(bases.current.get(pageId) ?? base, { strokes: strokes as unknown as Json, images: base.images, template });
+        const next = await writeLocalPage(bases.current.get(pageId) ?? base, {
+          strokes: content.strokes as unknown as Json,
+          images: content.images as unknown as Json,
+          template: content.template,
+        });
         bases.current.set(pageId, next);
       });
       chains.current.set(pageId, write);
@@ -171,40 +190,62 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
   }, [flushEverything]);
 
   // ── Editing ───────────────────────────────────────────────────────────────
-  const applyStrokes = useCallback(
-    (pageId: string, strokes: Stroke[]) => {
-      setPages((list) => list.map((p) => (p.id === pageId ? { ...p, strokes } : p)));
-      const template = pagesRef.current.find((p) => p.id === pageId)?.template ?? "blank";
-      queueSave(pageId, strokes, template);
+  // Changes part of a page and saves it. The ref is updated straight away too, so
+  // several changes in a row build on each other.
+  const applyContent = useCallback(
+    (pageId: string, patch: Partial<Content>) => {
+      const page = pagesRef.current.find((p) => p.id === pageId);
+      if (!page) return;
+      const next = { ...page, ...patch };
+      pagesRef.current = pagesRef.current.map((p) => (p.id === pageId ? next : p));
+      setPages((list) => list.map((p) => (p.id === pageId ? { ...p, ...patch } : p)));
+      queueSave(pageId, { strokes: next.strokes, images: next.images, template: next.template });
     },
     [queueSave],
   );
 
-  const onCommit = useCallback(
-    (pageId: string, before: Stroke[], after: Stroke[]) => {
+  const commitContent = useCallback(
+    (pageId: string, before: Partial<Content>, after: Partial<Content>) => {
       undo.current = [...undo.current.slice(-99), { pageId, before, after }];
       redo.current = [];
       syncHist();
-      applyStrokes(pageId, after);
+      applyContent(pageId, after);
     },
-    [applyStrokes, syncHist],
+    [applyContent, syncHist],
   );
+
+  const onCommit = useCallback(
+    (pageId: string, before: Stroke[], after: Stroke[]) => commitContent(pageId, { strokes: before }, { strokes: after }),
+    [commitContent],
+  );
+
+  const onImagesChange = useCallback(
+    (pageId: string, before: PageImage[], after: PageImage[]) => commitContent(pageId, { images: before }, { images: after }),
+    [commitContent],
+  );
+
+  const onSelectImage = useCallback((pageId: string, imageId: string | null) => {
+    setSelected((current) => {
+      if (!imageId) return null;
+      return current?.pageId === pageId && current.imageId === imageId ? current : { pageId, imageId };
+    });
+  }, []);
 
   const doUndo = useCallback(() => {
     const entry = undo.current.pop();
     if (!entry) return;
     redo.current.push(entry);
     syncHist();
-    applyStrokes(entry.pageId, entry.before);
-  }, [applyStrokes, syncHist]);
+    applyContent(entry.pageId, entry.before);
+  }, [applyContent, syncHist]);
 
   const doRedo = useCallback(() => {
     const entry = redo.current.pop();
     if (!entry) return;
     undo.current.push(entry);
     syncHist();
-    applyStrokes(entry.pageId, entry.after);
-  }, [applyStrokes, syncHist]);
+    applyContent(entry.pageId, entry.after);
+  }, [applyContent, syncHist]);
 
   // ── Layout, zoom and touch panning ───────────────────────────────────────
   useEffect(() => {
@@ -260,8 +301,8 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
   // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (target.closest("input, textarea, [contenteditable=true]")) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, [contenteditable=true]")) return;
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.key.toLowerCase() === "z") {
         event.preventDefault();
@@ -271,7 +312,7 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
         event.preventDefault();
         doRedo();
       } else if (!mod && !event.altKey) {
-        const map: Record<string, Tool> = { p: "pen", b: "pencil", h: "highlighter", e: "eraser" };
+        const map: Record<string, Tool> = { p: "pen", b: "pencil", h: "highlighter", e: "eraser", v: "select" };
         const tool = map[event.key.toLowerCase()];
         if (tool) useInkSettings.getState().setTool(tool);
       }
@@ -312,15 +353,99 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
     undo.current = undo.current.filter((e) => e.pageId !== page.id);
     redo.current = redo.current.filter((e) => e.pageId !== page.id);
     syncHist();
+    setSelected((current) => (current?.pageId === page.id ? null : current));
     setPages((list) => list.filter((p) => p.id !== page.id).map((p, i) => ({ ...p, number: i + 1 })));
     void queryClient.invalidateQueries({ queryKey: qk.notes, refetchType: "none" });
     toast.success("Page deleted", { description: "Use version history to bring it back." });
   }
 
   function setTemplate(page: PageView, template: string) {
+    const latest = pagesRef.current.find((p) => p.id === page.id) ?? page;
+    pagesRef.current = pagesRef.current.map((p) => (p.id === page.id ? { ...p, template } : p));
     setPages((list) => list.map((p) => (p.id === page.id ? { ...p, template } : p)));
-    queueSave(page.id, page.strokes, template);
+    queueSave(page.id, { strokes: latest.strokes, images: latest.images, template });
   }
+
+  // ── Pictures ──────────────────────────────────────────────────────────────
+  /** The middle of the part of a page that's on screen, in page units. */
+  function visibleMiddle(pageId: string) {
+    const surface = scroller.current?.querySelector<HTMLElement>(`[data-page-surface="${pageId}"]`);
+    const view = scroller.current?.getBoundingClientRect();
+    if (!surface || !view) return { x: PAGE_WIDTH / 2, y: PAGE_HEIGHT / 3 };
+    const r = surface.getBoundingClientRect();
+    const top = Math.max(r.top, view.top);
+    const bottom = Math.min(r.bottom, view.bottom);
+    const left = Math.max(r.left, view.left);
+    const right = Math.min(r.right, view.right);
+    const x = right > left ? (left + right) / 2 : r.left + r.width / 2;
+    const y = bottom > top ? (top + bottom) / 2 : r.top + r.height / 3;
+    return { x: ((x - r.left) / r.width) * PAGE_WIDTH, y: ((y - r.top) / r.height) * PAGE_HEIGHT };
+  }
+
+  async function addPictures(files: File[], at?: { pageId: string; x: number; y: number }) {
+    const chosen = files.filter((file) => NOTE_IMAGE_TYPES.includes(file.type));
+    if (chosen.length === 0) {
+      toast.error("Choose a JPG, PNG, WebP or GIF picture.");
+      return;
+    }
+    if (offline || !navigator.onLine) {
+      toast.error("Pictures can be added when you're online.");
+      return;
+    }
+    const pageId = at?.pageId ?? (pagesRef.current[currentPage - 1] ?? pagesRef.current[0])?.id;
+    if (!pageId || adding) return;
+    const middle = at ?? visibleMiddle(pageId);
+    setAdding(true);
+    const added: PageImage[] = [];
+    let failure: unknown = null;
+    for (const [index, file] of chosen.entries()) {
+      let path: string | null = null;
+      try {
+        path = await uploadNoteImage(userId, noteId, file);
+        const picture = await loadPicture(path);
+        const rect = placePicture({ width: picture.naturalWidth, height: picture.naturalHeight }, { x: middle.x + index * 32, y: middle.y + index * 32 });
+        added.push({ id: newImageId(), path, ...rect });
+      } catch (error) {
+        if (path) void removeNoteAssets([path]).catch(() => {});
+        failure = error;
+        break;
+      }
+    }
+    setAdding(false);
+    const page = pagesRef.current.find((p) => p.id === pageId);
+    if (page && added.length > 0) {
+      commitContent(pageId, { images: page.images }, { images: [...page.images, ...added] });
+      useInkSettings.getState().setTool("select");
+      setSelected({ pageId, imageId: added[added.length - 1].id });
+      toast.success(added.length === 1 ? "Picture added" : `${added.length} pictures added`, {
+        description: "Drag to move, or drag the corner to resize. Pick the pen to write on it.",
+      });
+    }
+    if (failure) toast.error(errorMessage(failure));
+  }
+
+  function choosePictures(pageId?: string) {
+    insertTarget.current = pageId ?? null;
+    fileInput.current?.click();
+  }
+
+  // Pasting a picture puts it on the page on screen.
+  const addPicturesRef = useRef(addPictures);
+  useEffect(() => {
+    addPicturesRef.current = addPictures;
+  });
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, [contenteditable=true]")) return;
+      const files = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
+      if (files.length === 0) return;
+      event.preventDefault();
+      void addPicturesRef.current(files);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
 
   // ── Export ────────────────────────────────────────────────────────────────
   useImperativeHandle(
@@ -350,11 +475,46 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
         status={status}
         onRetry={() => void flushEverything()}
         onAddPage={() => void insertPage(pagesRef.current.length - 1, pagesRef.current[pagesRef.current.length - 1]?.template ?? "ruled")}
+        onAddPicture={() => choosePictures()}
+        adding={adding}
         busy={busy}
         offline={offline}
         page={`${currentPage} / ${pages.length}`}
       />
-      <div ref={scroller} className="bg-muted/60 min-h-0 flex-1 overflow-auto overscroll-contain">
+      <input
+        ref={fileInput}
+        type="file"
+        accept={NOTE_IMAGE_TYPES.join(",")}
+        multiple
+        hidden
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          const target = insertTarget.current;
+          insertTarget.current = null;
+          if (files.length > 0) void addPictures(files, target ? { pageId: target, ...visibleMiddle(target) } : undefined);
+        }}
+      />
+      <div
+        ref={scroller}
+        className="bg-muted/60 min-h-0 flex-1 overflow-auto overscroll-contain"
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+        }}
+        onDrop={(event) => {
+          const files = Array.from(event.dataTransfer.files);
+          if (files.length === 0) return;
+          event.preventDefault();
+          // Dropped on a page: the picture goes where it was dropped.
+          const surface = (event.target as HTMLElement).closest<HTMLElement>("[data-page-surface]");
+          const pageId = surface?.dataset.pageSurface;
+          if (!surface || !pageId) return void addPictures(files);
+          const r = surface.getBoundingClientRect();
+          void addPictures(files, { pageId, x: ((event.clientX - r.left) / r.width) * PAGE_WIDTH, y: ((event.clientY - r.top) / r.height) * PAGE_HEIGHT });
+        }}
+      >
         <div className="flex flex-col gap-6 px-4 py-6" style={{ width: pageWidth + 32 > containerWidth ? pageWidth + 32 : undefined }}>
           {containerWidth > 0 &&
             pages.map((page, index) => (
@@ -371,6 +531,9 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
                       <DropdownMenuItem disabled={offline || busy} onSelect={() => void insertPage(index, page.template)}>
                         Insert page after
                       </DropdownMenuItem>
+                      <DropdownMenuItem disabled={offline || adding} onSelect={() => choosePictures(page.id)}>
+                        Insert picture…
+                      </DropdownMenuItem>
                       <DropdownMenuSub>
                         <DropdownMenuSubTrigger>Paper</DropdownMenuSubTrigger>
                         <DropdownMenuSubContent>
@@ -381,7 +544,10 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
                           ))}
                         </DropdownMenuSubContent>
                       </DropdownMenuSub>
-                      <DropdownMenuItem disabled={page.strokes.length === 0} onSelect={() => onCommit(page.id, page.strokes, [])}>
+                      <DropdownMenuItem
+                        disabled={page.strokes.length === 0 && page.images.length === 0}
+                        onSelect={() => commitContent(page.id, { strokes: page.strokes, images: page.images }, { strokes: [], images: [] })}
+                      >
                         Clear page
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
@@ -391,7 +557,17 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
-                <PageCanvas page={page} width={pageWidth} editable={editable} onCommit={onCommit} onTouchPan={onTouchPan} onPinch={onPinch} />
+                <PageCanvas
+                  page={page}
+                  width={pageWidth}
+                  editable={editable}
+                  selectedImageId={selected?.pageId === page.id ? selected.imageId : null}
+                  onCommit={onCommit}
+                  onImagesChange={onImagesChange}
+                  onSelectImage={onSelectImage}
+                  onTouchPan={onTouchPan}
+                  onPinch={onPinch}
+                />
               </section>
             ))}
           <Button
@@ -431,9 +607,10 @@ const TOOLS: { id: Tool; label: string; icon: LucideIcon; key: string }[] = [
   { id: "pencil", label: "Pencil", icon: PencilLine, key: "B" },
   { id: "highlighter", label: "Highlighter", icon: Highlighter, key: "H" },
   { id: "eraser", label: "Eraser", icon: Eraser, key: "E" },
+  { id: "select", label: "Select pictures", icon: MousePointer2, key: "V" },
 ];
 
-function IconTool({ label, icon: Icon, active, disabled, onClick, hint }: { label: string; icon: LucideIcon; active?: boolean; disabled?: boolean; onClick: () => void; hint?: string }) {
+function IconTool({ label, icon: Icon, active, disabled, onClick, hint }: { label: string; icon: ComponentType; active?: boolean; disabled?: boolean; onClick: () => void; hint?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -468,6 +645,8 @@ function InkToolbar({
   status,
   onRetry,
   onAddPage,
+  onAddPicture,
+  adding,
   busy,
   offline,
   page,
@@ -481,6 +660,8 @@ function InkToolbar({
   status: SaveStatus;
   onRetry: () => void;
   onAddPage: () => void;
+  onAddPicture: () => void;
+  adding: boolean;
   busy: boolean;
   offline: boolean;
   page: string;
@@ -488,8 +669,8 @@ function InkToolbar({
   const s = useInkSettings();
   const fingerDraws = fingerDrawsNow(s);
   const colors = s.tool === "highlighter" ? HIGHLIGHT_COLORS : INK_COLORS;
-  const color = s.tool === "eraser" ? null : s.colors[s.tool];
-  const size = s.sizes[s.tool];
+  const color = s.tool === "eraser" || s.tool === "select" ? null : s.colors[s.tool];
+  const size = s.tool === "select" ? null : s.sizes[s.tool];
   const sizeRange = s.tool === "eraser" ? { min: 6, max: 60 } : { min: 1, max: 20 };
 
   return (
@@ -500,8 +681,17 @@ function InkToolbar({
       {TOOLS.map((tool) => (
         <IconTool key={tool.id} label={tool.label} hint={tool.key} icon={tool.icon} active={s.tool === tool.id} onClick={() => s.setTool(tool.id)} />
       ))}
+      <IconTool
+        label={offline ? "Insert picture (needs a connection)" : "Insert picture"}
+        hint="or paste"
+        icon={adding ? Spinner : ImagePlus}
+        disabled={offline || adding}
+        onClick={onAddPicture}
+      />
       <Separator orientation="vertical" className="mx-1 h-5! shrink-0" />
-      {s.tool !== "eraser" ? (
+      {s.tool === "select" ? (
+        <span className="text-muted-foreground hidden shrink-0 px-1 text-xs sm:inline">Drag a picture to move it, or its corner to resize it.</span>
+      ) : s.tool !== "eraser" ? (
         <div className="flex shrink-0 items-center gap-1 px-1" role="radiogroup" aria-label="Colour">
           {colors.map((c) => (
             <button
@@ -530,18 +720,20 @@ function InkToolbar({
           ))}
         </div>
       )}
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="ghost" size="sm" className="shrink-0 gap-2" aria-label="Thickness">
-            <span className="bg-foreground inline-block rounded-full" style={{ width: Math.max(4, Math.min(18, size)), height: Math.max(4, Math.min(18, size)) }} />
-            <span className="text-xs tabular-nums">{size}</span>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-56">
-          <p className="mb-3 text-sm font-medium">{s.tool === "eraser" ? "Eraser size" : "Thickness"}</p>
-          <Slider min={sizeRange.min} max={sizeRange.max} step={1} value={[size]} onValueChange={([v]) => s.setSize(v)} aria-label="Thickness" />
-        </PopoverContent>
-      </Popover>
+      {size !== null && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="sm" className="shrink-0 gap-2" aria-label="Thickness">
+              <span className="bg-foreground inline-block rounded-full" style={{ width: Math.max(4, Math.min(18, size)), height: Math.max(4, Math.min(18, size)) }} />
+              <span className="text-xs tabular-nums">{size}</span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-56">
+            <p className="mb-3 text-sm font-medium">{s.tool === "eraser" ? "Eraser size" : "Thickness"}</p>
+            <Slider min={sizeRange.min} max={sizeRange.max} step={1} value={[size]} onValueChange={([v]) => s.setSize(v)} aria-label="Thickness" />
+          </PopoverContent>
+        </Popover>
+      )}
       <IconTool
         label={fingerDraws ? "Finger draws (tap to scroll with finger instead)" : "Finger scrolls; only the pen writes (tap to draw with finger)"}
         icon={Hand}

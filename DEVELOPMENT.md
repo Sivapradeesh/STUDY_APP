@@ -70,6 +70,12 @@ The schema is in `supabase/migrations`, applied in order:
 | `20261226072828_documents_integrity.sql` | Real file size and type from storage, locked file fields, nightly orphan-file clean-up |
 | `20261226085638_planner_reminders.sql` | Task reminder offsets and task source |
 | `20261231100201_revision_flashcards_tests.sql` | Flashcard review scheduling (`review_flashcard`, by the database clock), deck summaries, `source_message_id` on decks and practice tests with a one-save-per-AI-answer index |
+| `20261231165536_achievements_challenges_search.sql` | `refresh_achievements` and `refresh_daily_challenges` (computed from the user's own rows; users can only read these tables); journal entries and practice tests in `search_workspace` |
+| `20261231165626_daily_challenges_pool_fix.sql` | Fix for the daily challenge pool |
+| `20261231173124_flashcard_images.sql` | Flashcard picture paths kept inside `<user>/flashcards/<deck>/`; files queued for removal when a card is deleted |
+| `20261231175925_restore_backup_rows.sql` | `restore_backup_rows(table, rows, source_user)` for restoring a data export (security invoker, adds only what is missing) |
+| `20261231180204_restore_backup_rows_retry.sql` | Restore: `ON CONFLICT (id)`, name clashes become "(restored)", missing optional parents are cleared |
+| `20261231183154_restore_notebook_pictures.sql` | Restore: notebook pictures kept only if their files are still in the account's storage |
 
 The Analytics page reads `study_analytics(p_from, p_to)` and the dashboard reads `study_stats(p_days)`
 (both in `search_stats_reminders`); they return only the caller's own sessions, grouped in the
@@ -84,8 +90,9 @@ File names match the versions recorded in the Supabase project.
 Conventions: UUID keys, `user_id` on every row with `auth.uid()` as default, composite foreign keys
 so children can't point at another user's rows, `updated_at` triggers, indexes for every foreign key
 and common filter, and row-level security on every table. Functions run as the caller (security
-invoker) unless they genuinely need elevated rights. Of those, only `consume_rate_limit` and
-`delete_my_account` are callable by signed-in users, on purpose: both act only on `auth.uid()`.
+invoker) unless they genuinely need elevated rights. Of those, only `consume_rate_limit`,
+`delete_my_account`, `refresh_achievements` and `refresh_daily_challenges` are callable by signed-in
+users, on purpose: each acts only on `auth.uid()`.
 
 Regenerate types after a schema change (Supabase CLI or the Supabase MCP `generate_typescript_types`)
 into `src/types/database.ts`.
@@ -105,6 +112,7 @@ Optional, per module (the app shows the module as unavailable until it is config
 | Variable | Used by |
 |---|---|
 | `OPENAI_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` (or `AI_GATEWAY_API_KEY`), `AI_PROVIDER`, `AI_MODEL` | AI assistant, summaries, quizzes, flashcard generation |
+| `AI_TRANSCRIPTION_MODEL` (optional) | Transcribing lecture recordings, with the same provider and key as above. Defaults: `gpt-4o-mini-transcribe` (OpenAI), `gemini-3.5-transcribe` (Gemini), `openai/gpt-4o-mini-transcribe` (AI Gateway) |
 | `GOTENBERG_URL` (+ `GOTENBERG_BASIC_AUTH`) or `CLOUDCONVERT_API_KEY` | Word/PowerPoint/Excel ↔ PDF conversion |
 
 ### Supabase dashboard settings (one-time)
@@ -120,6 +128,12 @@ Optional, per module (the app shows the module as unavailable until it is config
 4. **Google sign-in** (optional): create an OAuth client in Google Cloud, add
    `https://<project-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI, then enable the
    Google provider in Supabase with the client ID and secret. The Google button turns on by itself.
+
+### On-device text recognition (OCR)
+
+`npm run dev` and `npm run build` first run `scripts/copy-ocr-assets.mjs`, which copies the
+Tesseract worker, engine and English language data from `node_modules` into `public/ocr/`
+(git-ignored), so OCR runs from Pulsera's own origin with nothing uploaded. No key is needed.
 
 ## Testing
 

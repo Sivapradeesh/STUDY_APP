@@ -19,6 +19,20 @@ describe("checkFileType", () => {
     expect(checkFileType("photo.jpg", png)).toMatchObject({ ext: "png", mime: "image/png" });
   });
 
+  it("recognises audio recordings and fixes their extension", () => {
+    const webm = bytes(0x1a, 0x45, 0xdf, 0xa3, 0x9f);
+    const m4a = Uint8Array.from([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41]);
+    expect(checkFileType("Lecture.webm", webm)).toMatchObject({ kind: "audio", mime: "audio/webm" });
+    expect(checkFileType("Lecture.m4a", m4a)).toMatchObject({ kind: "audio", mime: "audio/mp4" });
+    expect(checkFileType("a.ogg", text("OggS\0")).kind).toBe("audio");
+    expect(checkFileType("a.mp3", bytes(0x49, 0x44, 0x33, 4)).ext).toBe("mp3");
+    expect(checkFileType("a.mp3", bytes(0xff, 0xfb, 0x90)).ext).toBe("mp3");
+    expect(checkFileType("a.wav", text("RIFF\0\0\0\0WAVEfmt ")).ext).toBe("wav");
+    // Safari records MP4 audio; a wrong ".webm" name is corrected rather than refused.
+    expect(checkFileType("Lecture.webm", m4a)).toMatchObject({ ext: "m4a", mime: "audio/mp4" });
+    expect(() => checkFileType("song.mp3", text("%PDF-1.7"))).toThrow(UnsupportedFileError);
+  });
+
   it("rejects mismatched or unsupported files", () => {
     expect(() => checkFileType("virus.pdf", bytes(0x4d, 0x5a, 0x90))).toThrow(UnsupportedFileError);
     expect(() => checkFileType("setup.exe", bytes(0x4d, 0x5a))).toThrow(/aren't supported/);

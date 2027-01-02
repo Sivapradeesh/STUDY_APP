@@ -38,6 +38,22 @@ export async function uploadNoteImage(userId: string, noteId: string, file: File
   return path;
 }
 
+/** Uploads a flashcard image into the deck's folder: <user>/flashcards/<deck>/<file>. */
+export async function uploadCardImage(userId: string, deckId: string, file: File): Promise<string> {
+  if (!NOTE_IMAGE_TYPES.includes(file.type)) throw new Error("Choose a JPG, PNG, WebP or GIF image.");
+  if (file.size > MAX_INPUT_BYTES) throw new Error("Choose an image smaller than 20 MB.");
+  const { blob, ext, type } = await prepare(file);
+  const path = `${userId}/flashcards/${deckId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await getSupabase().storage.from("note-assets").upload(path, blob, { contentType: type, upsert: false });
+  if (error) throw toAppError(error);
+  return path;
+}
+
+/** Removes uploaded images that ended up unused (for example when saving the card failed). */
+export async function removeNoteAssets(paths: string[]) {
+  if (paths.length) await getSupabase().storage.from("note-assets").remove(paths);
+}
+
 const urlCache = new Map<string, { url: string; expires: number }>();
 
 /** A short-lived link to a private note image (the bucket is never public). */

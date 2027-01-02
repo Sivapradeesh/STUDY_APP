@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
@@ -70,7 +71,8 @@ export function ScannerPage() {
   const [flash, setFlash] = useState(false);
   const [name, setName] = useState(defaultName);
   const [destination, setDestination] = useState<Destination>({ subjectId: null, folderId: null });
-  const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
+  const [saving, setSaving] = useState<{ done: number; total: number; label?: string } | null>(null);
+  const [readText, setReadText] = useState(true);
 
   // Object URLs are released when the scanner closes.
   useEffect(() => {
@@ -196,10 +198,30 @@ export function ScannerPage() {
 
   const fileName = `${(name.trim() || defaultName()).slice(0, 200)}.pdf`;
 
+  /** OCR of each page on this device, so the saved PDF can be searched and used with AI. */
+  async function recognisePages(): Promise<string | null> {
+    try {
+      const { recogniseImage, joinPages } = await import("@/lib/ocr/ocr");
+      const texts: string[] = [];
+      for (let i = 0; i < pages.length; i++) {
+        setSaving({ done: i, total: pages.length, label: `Reading text… page ${i + 1} of ${pages.length}` });
+        const blob = await processedBlob(pages[i], 2000, 0.9);
+        texts.push((await recogniseImage(blob)).text);
+      }
+      const text = joinPages(texts);
+      return text.trim() ? text : null;
+    } catch {
+      toast.warning("The text couldn't be read, so the scan is saved without it. You can try again from the document.");
+      return null;
+    }
+  }
+
   async function save() {
     try {
       const pdf = await buildPdf();
-      const doc = await saveGeneratedFile(pdf, fileName, "application/pdf", { userId, ...destination, source: "scan" });
+      const text = readText ? await recognisePages() : null;
+      setSaving({ done: 1, total: 1, label: "Saving…" });
+      const doc = await saveGeneratedFile(pdf, fileName, "application/pdf", { userId, ...destination, source: "scan", text: text ? { text, source: "ocr" } : null });
       toast.success("Scan saved to Documents");
       pages.forEach((p) => {
         dropUrl(p.url);
@@ -389,9 +411,16 @@ export function ScannerPage() {
               <Input id="scan-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
             </div>
             <DestinationSelect value={destination} onChange={setDestination} idPrefix="scan" />
+            <div className="flex items-start justify-between gap-3">
+              <div className="grid gap-1">
+                <Label htmlFor="scan-ocr">Make text searchable</Label>
+                <p className="text-muted-foreground text-xs">Reads printed English text on this device (OCR) so search and Ask AI can use it.</p>
+              </div>
+              <Switch id="scan-ocr" checked={readText} onCheckedChange={setReadText} disabled={!!saving} />
+            </div>
             {saving && (
               <div className="grid gap-1" role="status">
-                <p className="text-muted-foreground text-xs">Making the PDF… {Math.round((saving.done / saving.total) * 100)}%</p>
+                <p className="text-muted-foreground text-xs">{saving.label ?? `Making the PDF… ${Math.round((saving.done / saving.total) * 100)}%`}</p>
                 <Progress value={(saving.done / saving.total) * 100} className="h-1.5" />
               </div>
             )}

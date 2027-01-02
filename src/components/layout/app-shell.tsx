@@ -8,6 +8,8 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { OnboardingGate } from "@/features/auth/onboarding-gate";
 import { FocusSync } from "@/features/focus/active-session-indicator";
 import { features } from "@/config/features";
+import { AchievementAgent } from "@/features/achievements/hooks";
+import { AppLock } from "@/features/security/app-lock-screen";
 import { StorageCleanupAgent } from "@/features/documents/storage-cleanup-agent";
 import { UploadPanel } from "@/features/documents/upload-panel";
 import { PlannerReminderAgent } from "@/features/planner/reminder-agent";
@@ -60,6 +62,8 @@ function SignedInShell({ children }: { children: ReactNode }) {
       {features.documents && <UploadPanel />}
       <StorageCleanupAgent />
       {features.planner && <PlannerReminderAgent />}
+      {features.achievements && <AchievementAgent />}
+      <AppLock />
     </SidebarProvider>
   );
 }

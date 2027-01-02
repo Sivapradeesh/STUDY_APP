@@ -11,7 +11,7 @@ export function SettingsCard({
   className,
   tone = "default",
 }: {
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   children: ReactNode;
   className?: string;

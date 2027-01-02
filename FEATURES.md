@@ -15,7 +15,8 @@ A module is switched on in `src/config/features.ts` only when it is done.
 | Google sign-in | Needs setup | Button appears disabled until the Google provider is enabled in Supabase |
 | Protected routes | Done | Server proxy plus client check; return address kept |
 | Onboarding and profile | Done | Name, photo, college, course, department, semester, study goal, study hours, time zone, daily, weekly and monthly focus goals |
-| Settings | Done | Profile and photo, theme (saved to the account), email and password change, sign out of other devices, data export |
+| Settings | Done | Profile and photo, theme (saved to the account), email and password change, sign out of other devices, data export and restore from a backup (adds only what is missing), storage management (usage, largest files, offline copies on this device) |
+| App lock | Done | Optional, per device: asks for the device's fingerprint, face or PIN (passkey-style platform authenticator) when Pulsera opens and after a chosen time away. A privacy screen, not a replacement for the password; a real biometric reader hasn't been tested yet (the prompt was simulated in the test browser) |
 | Delete account | Done | Removes the user's files, then the account and every row it owns |
 | Navigation | Done | Collapsible sidebar and top bar on desktop, bottom navigation and "More" sheet on mobile |
 | Global search (Ctrl/Cmd + K) | Done | Searches every enabled module; private folders are left out |
@@ -28,20 +29,23 @@ A module is switched on in `src/config/features.ts` only when it is done.
 
 | Module | Status | Notes |
 |---|---|---|
-| Dashboard | Done | Greeting, date, quick actions, today's goal ring, total study time, sessions, streak, weekly chart with goal line and table view, subjects overview, today's plan and upcoming exams, recent notes and documents |
+| Dashboard | Done | Customise (show, hide and reorder sections, saved to the account), greeting, date, quick actions, today's goal ring, total study time, sessions, streak, weekly chart with goal line and table view, subjects overview, today's plan and upcoming exams, recent notes and documents |
 | My Subjects | Done | Unlimited subjects in groups (for example semesters), nested folders, colours, icons, favourites, archive, search, sort, drag-and-drop ordering and moving, recycle bin with undo |
 | Focus Room | Done | Pomodoro, custom, countdown and stopwatch; subject selection; pause and resume; breaks with long-break interval and optional auto-start; timer kept by the database clock, so it survives refreshes, closed tabs and switching devices (live sync); sounds and background noise made in the browser; vibration; notifications; full screen; warning before leaving; interruptions counted when you leave the tab; history with delete; today and weekly statistics; Space to start or pause; pick a planner task to focus on. |
-| Notes | Done | Typed notes with headings, colours, highlight, lists, checklists, tables, code, maths (KaTeX), links and images; templates (lecture, Cornell, lab, assignment); handwritten notebooks with pen, pencil, highlighter, pressure, eraser, palm rejection, zoom, lined/grid/dotted/Cornell paper and multiple pages; autosave; works offline and syncs later without losing edits; version history with restore; read aloud; export to PDF, HTML, text and PNG. Not yet: lasso, images inside notebooks, handwriting-to-text |
-| Documents | Done | Multi-file upload with progress and duplicate warning, private storage, preview (PDF, images, text), rename, move, favourite, share (device or expiring link), keep offline, search inside PDFs/text, filter, sort, recent, storage usage, recycle bin |
-| PDF toolkit | Done | Images to PDF, merge, split, compress, rotate, reorder, delete, extract, watermark, page numbers, annotate/highlight (saved into a copy), PDF to images, PDF to text, history, save to subject folders. No OCR |
+| Notes | Done | Typed notes with headings, colours, highlight, lists, checklists, tables, code, maths (KaTeX), links and images; templates (lecture, Cornell, lab, assignment); handwritten notebooks with pen, pencil, highlighter, pressure, eraser, palm rejection, zoom, lined/grid/dotted/Cornell paper and multiple pages; autosave; works offline and syncs later without losing edits; version history with restore; read aloud; export to PDF, HTML, text and PNG; pictures inside notebooks (insert, paste or drop; move, resize, delete, write over them; included in exports). Not yet: lasso, handwriting-to-text |
+| Documents | Done | Multi-file upload with progress and duplicate warning, private storage, preview (PDF, images, text), rename, move, favourite, share (device or expiring link), keep offline, search inside PDFs/text, read text from images and scanned PDFs (OCR on the device, English), transcripts on recordings, filter, sort, recent, storage usage, recycle bin |
+| PDF toolkit | Done | Images to PDF, merge, split, compress, rotate, reorder, delete, extract, watermark, page numbers, annotate/highlight (saved into a copy), PDF to images, PDF to text, history, save to subject folders. OCR is in Documents and the Scanner |
 | Office ↔ PDF conversion | Built · Needs setup | DOCX/PPTX/XLSX → PDF (Gotenberg or CloudConvert), PDF → DOCX/PPTX (CloudConvert). Untested until a converter is configured |
-| Scanner | Done | Camera or imported photos, automatic page edges with adjustable corners, perspective correction, rotate, enhance, grey, B&W, brightness, contrast, reorder, delete, PDF to a subject/folder |
+| Scanner | Done | Camera or imported photos, automatic page edges with adjustable corners, perspective correction, rotate, enhance, grey, B&W, brightness, contrast, reorder, delete, read the text of a page (OCR on the device), PDF to a subject/folder |
 | AI assistant | Built · Needs setup | Explain, summarise, short/detailed/revision notes, important questions, MCQ quiz, flashcards, practice tests, study plans (add to planner), explain an image, follow-up chat; works from chosen subjects, folders, PDFs and notes with citations; saved history; save as note. Needs an OpenAI, Gemini or AI Gateway key; untested until one is set |
 | Planner | Done | Tasks, assignments, projects, study tasks and exams by subject; priorities, status, repeating tasks, reminders, list/day/week/month views with drag to reschedule, assignment board, exam countdowns, dashboard card, focus on a task. Repeating reminders move on only while the app is opened |
-| Flashcards | Built | Decks (name, subject, colour, description); add cards one by one or paste a list; edit, suspend, reset or delete cards; spaced-repetition study (Again / Hard / Good / Easy, scheduled by the database clock, keyboard shortcuts 1–4 and Space); "study all due"; save AI flashcards as a deck (once per answer); decks go to the recycle bin |
-| Practice tests | Built | Write tests (multiple choice, short and long answers, marks, optional time limit) or save an AI quiz or practice test; take them with a timer (answers survive a reload); multiple choice marked automatically, written answers self-marked against the model answer; attempt history with score and time |
-| Analytics | Done | Daily, weekly and monthly study time for 7 days, 30 days, 90 days or 12 months; subject breakdown; time of day and day of week; sessions by timer; streak and best run; daily/weekly/monthly goal completion (counted from the day the account was created); planner items completed; chart or table; CSV report export. Built only from recorded sessions, so a new account shows an empty state, not sample numbers |
-| Journal, bookmarks, recordings | Planned | |
+| Flashcards | Done | Decks (name, subject, colour, description); add cards one by one or paste a list; pictures on either side and an explanation shown after flipping; shuffle; difficulty label and right/wrong counts per card; daily reminder when cards are due; edit, suspend, reset or delete cards; spaced-repetition study (Again / Hard / Good / Easy, scheduled by the database clock, keyboard shortcuts 1–4 and Space); "study all due"; save AI flashcards as a deck (once per answer); decks go to the recycle bin |
+| Practice tests | Done | Write tests (multiple choice, short and long answers, marks, optional time limit) or save an AI quiz or practice test; take them with a timer (answers survive a reload); multiple choice marked automatically, written answers self-marked against the model answer; attempt history with score and time |
+| Analytics | Done | Daily, weekly and monthly study time for 7 days, 30 days, 90 days or 12 months; subject breakdown; time of day and day of week; sessions by timer; streak and best run; daily/weekly/monthly goal completion (counted from the day the account was created); planner items completed; chart or table; CSV and PDF report export (the PDF is made on the device). Built only from recorded sessions, so a new account shows an empty state, not sample numbers |
+| Journal | Done | One entry per day with mood; voice typing where the browser supports speech recognition; included in search |
+| Bookmarks | Done | Websites, YouTube videos from a chosen second (privacy-enhanced player) and pages in your PDFs; filter by kind and subject |
+| Lecture recordings | Done · transcription Needs setup | Record with pause and resume, optional live transcript (browser speech recognition), save to a subject and folder as a private document. "Transcribe with AI" needs the AI key and is untested until one is set |
+| Achievements and daily challenges | Done | Badges and three daily challenges computed from your own recorded activity only |
 
 ## Requested modules at a glance
 
@@ -53,15 +57,16 @@ Key: **Completed**: implemented and tested. **Partially completed**: works, with
 | 1 | Authentication | Completed (Google: Blocked) | Google sign-in needs a Google OAuth client enabled in Supabase; email links need the Supabase Site URL set to the production address |
 | 2 | Dashboard | Completed | |
 | 3 | Subject management | Completed | |
-| 4 | Digital notebook | Partially completed | No image insertion inside handwritten notebooks (typed notes support images) |
+| 4 | Digital notebook | Completed | Handwriting-to-text and a lasso tool are not built |
 | 5 | Focus Room | Completed | |
 | 6 | Documents | Completed | Office files preview only after conversion is configured |
 | 7 | PDF toolkit | Completed | Annotations are drawn into a copy, not editable PDF annotations |
 | 8 | Scanner | Completed | Live camera not tested in the test browser (photo import tested) |
 | 9 | AI study assistant | Blocked | Built; needs `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY` or `AI_GATEWAY_API_KEY` on Vercel. Answer quality untested |
 | 10 | Planner | Completed | Repeating-task reminders move on only while the app is opened |
-| 11 | Analytics | Completed | Report export is CSV (no PDF report) |
+| 11 | Analytics | Completed | |
 | 12 | Flashcards and practice tests | Completed (saving from AI: Blocked) | "Save as deck" and "Save as practice test" on AI answers are built and the duplicate guard is tested in the database, but can't be tried end to end until an AI key is set |
+| 13 | Advanced features (journal, bookmarks, recordings, OCR, achievements, custom dashboard, storage, backup restore, app lock) | Completed (transcription: Blocked) | Transcribing recordings needs the AI key. OCR reads English only |
 
 ## Things a web app can't do (stated honestly)
 

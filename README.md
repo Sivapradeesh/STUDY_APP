@@ -1,8 +1,10 @@
 # Pulsera
 
 **Keep your study rhythm.** Pulsera is a student productivity workspace: subjects and folders,
-notes, documents, a PDF toolkit and scanner, a focus timer, a planner, analytics, flashcards with spaced repetition,
-practice tests and AI study help, in one private place. It is being built as an installable web app (PWA) first; native Android and iOS apps will
+notes (typed and handwritten), documents, a PDF toolkit and scanner with text recognition, a focus
+timer, a planner, analytics with PDF reports, flashcards with spaced repetition, practice tests, a
+study journal, bookmarks, lecture recordings, achievements and AI study help, in one private place,
+with an optional device lock (fingerprint, face or PIN). It is being built as an installable web app (PWA) first; native Android and iOS apps will
 follow on the same backend.
 
 What works today, and what is still being built, is tracked honestly in

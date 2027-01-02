@@ -25,7 +25,7 @@ import { DocumentCard } from "./document-card";
 import { useDocuments, useStorageUsage } from "./hooks";
 import { UploadDialog } from "./upload-dialog";
 
-type Filter = "all" | "pdf" | "word" | "presentation" | "spreadsheet" | "image" | "text" | "favorites" | "offline";
+type Filter = "all" | "pdf" | "word" | "presentation" | "spreadsheet" | "image" | "text" | "audio" | "favorites" | "offline";
 type Sort = "newest" | "oldest" | "name" | "size" | "opened";
 
 const FILTERS: { id: Filter; label: string }[] = [
@@ -36,6 +36,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "spreadsheet", label: "Excel" },
   { id: "image", label: "Images" },
   { id: "text", label: "Text" },
+  { id: "audio", label: "Audio" },
   { id: "favorites", label: "Favourites" },
   { id: "offline", label: "On this device" },
 ];

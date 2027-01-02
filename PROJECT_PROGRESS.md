@@ -1,6 +1,6 @@
 # Project progress
 
-Last updated: 31 December 2026.
+Last updated: 2 January 2027.
 
 | Phase | Status |
 |---|---|
@@ -15,16 +15,18 @@ Last updated: 31 December 2026.
 | 11 Planner | Done |
 | 13 Analytics | Done |
 | 12 Revision (flashcard decks, saved practice tests) | Done (saving from AI needs the AI key) |
-| 14 Advanced features · 15 QA · 16 Vercel deployment | Planned |
+| 14 Advanced features | Done (transcription needs the AI key; app lock needs a device with a fingerprint, face or PIN unlock) |
+| 15 QA | Done (see "Phase 15" below) |
+| 16 Vercel deployment | Done (every push to `main` deploys to https://pulsera-study.vercel.app) |
 
 ## Verification (latest run)
 
 | Check | Result |
 |---|---|
 | `npm run typecheck` | Pass |
-| `npm run lint` | Pass, no warnings |
-| `npm test` | 114 tests pass (adds spaced-repetition scheduling, card list import, practice test scoring and AI question conversion). Earlier: 103 tests pass (adds the analytics report: ranges, weeks, months, goals since sign-up, CSV). Earlier: 96 tests pass (adds AI material assembly, folder privacy, result clean-up, prompts; repeat rules, agenda, overdue and reminder re-arming) |
-| `npm run build` | Pass (includes `/flashcards`, `/flashcards/study`, `/practice`, `/practice/take`); earlier 55 pages generated; `/api/ai`, `/api/ai/chat`, `/api/ai/generate` and `/api/convert` dynamic |
+| `npm run lint` | Pass, no warnings (vendored OCR and PDF.js files in `public/` are excluded) |
+| `npm test` | 147 tests pass in 26 files (adds the PDF report, dashboard layout, backup restore, card statistics, OCR, bookmarks, achievement announcements, app lock and notebook pictures). Earlier: 114 tests pass (adds spaced-repetition scheduling, card list import, practice test scoring and AI question conversion). Earlier: 103 tests pass (adds the analytics report: ranges, weeks, months, goals since sign-up, CSV). Earlier: 96 tests pass (adds AI material assembly, folder privacy, result clean-up, prompts; repeat rules, agenda, overdue and reminder re-arming) |
+| `npm run build` | Pass (adds `/journal`, `/bookmarks`, `/recordings`, `/achievements`, `/settings/storage` and `/api/transcribe`). Earlier: pass (includes `/flashcards`, `/flashcards/study`, `/practice`, `/practice/take`); earlier 55 pages generated; `/api/ai`, `/api/ai/chat`, `/api/ai/generate` and `/api/convert` dynamic |
 | Database test (rolled back), documents | A row for a file that was never uploaded is refused; the real stored size and type replace what the browser claims (quota can't be dodged); renaming works; changing a document's file fields is refused |
 | Database test (rolled back), notes | Saves bump the version; an automatic version every 10 minutes; a stale save from another device keeps the replaced text as a 'conflict' version; restore works for text and handwritten pages; page count stays in sync; other users blocked |
 | Database test (rolled back) | Focus functions: pause banks exact time, timed sessions capped at the plan with the true end time, one active session per user, other users blocked, statistics count the time |
@@ -39,6 +41,84 @@ saving a timer setting. No console errors. Account deletion was tested in the da
 Fixed during the check: Undo notice closed after 4 s (now 10 s); recycle bin page was promised but
 missing (now built); 90-minute preset read "1.5h 30m"; sidebar timer could differ by a second from
 the main timer; onboarding mentioned AI help, which isn't built yet.
+
+## Phase 14: Advanced features (31 December 2026 – 2 January 2027)
+
+- **Journal** (`/journal`): one entry per day (what helped, what got in the way, what's next) with
+  mood, previous and next day arrows to look back, voice typing (the browser's own speech recognition, where the
+  browser offers it) and permanent delete. Entries appear in global search.
+- **Bookmarks** (`/bookmarks`): websites, YouTube videos from a chosen second (played with the
+  privacy-enhanced youtube-nocookie player) and pages inside your PDFs (bookmark a page from the
+  document viewer; a page that already has a bookmark is flagged). Filter by kind and subject.
+- **Lecture recordings** (`/recordings`): record in the browser with pause and resume, an optional
+  live transcript where the browser supports speech recognition, review, then save to a subject and
+  folder. Recordings are private documents (so they count towards storage and appear in
+  Documents). "Transcribe with AI" runs on the server with the configured AI provider and stores the
+  words on the recording, so search and "Ask AI" can use them; files over 25 MB are refused with a
+  clear message.
+- **Text recognition (OCR)**: "Read text" on images and scanned PDFs in Documents and on scanner
+  pages, run on the device with Tesseract (English). Nothing is uploaded. The text can be copied,
+  corrected and saved as a note. The engine files are copied into `public/ocr/` by
+  `scripts/copy-ocr-assets.mjs` before `dev` and `build`.
+- **Read aloud** (notes, already built) and **voice typing** (journal, recordings): browser speech
+  features, offered only where the browser has them.
+- **Achievements and daily challenges** (`/achievements`): badges and three small challenges each
+  day, computed by database functions from the user's own recorded rows only (users can't write
+  these tables), with a notice when something new is earned.
+- **Flashcards**: pictures on either side (private storage, with the files removed when the card is
+  deleted), an explanation shown after flipping, shuffle, a difficulty label and right/wrong counts
+  from each card's own review history, and a daily revision reminder when cards are due.
+- **Analytics PDF report**: "Export PDF" next to "Export CSV", with the summary tiles, study-time
+  charts, goal completion, subjects, time of day, day of week and the daily log for the chosen
+  range. Made in the browser with pdf-lib, so the numbers never leave the device.
+- **Custom dashboard**: "Customise" shows, hides and reorders dashboard sections; the layout is saved
+  to the account, so it follows you to other devices.
+- **Storage management** (Settings → Storage): storage used by documents, recordings and scans
+  against the quota, the largest files, and offline copies kept on this device with a way to remove
+  them.
+- **Backup and restore** (Settings → Data & privacy): the existing data export can be restored. The
+  file is checked first and a summary is shown; restoring only adds what is missing (nothing existing
+  is changed or deleted), runs through `restore_backup_rows` with row-level security, and restoring
+  the same file twice adds nothing. Card and notebook pictures come back only if their files are still
+  in the account's storage.
+- **App lock** (Settings → Sign-in and security): asks for the device's fingerprint, face or PIN
+  (a WebAuthn platform authenticator with user verification) when Pulsera opens on this device and
+  after a chosen time away, or straight away with "Lock now". It is a privacy screen for one device,
+  not a replacement for the password: the rest of the page is made inert and the tab title is
+  hidden while locked, and "Sign out" is offered if unlocking isn't possible (unsynced notes are
+  flushed first, with a warning if some can't be).
+- **Pictures in handwritten notebooks**: insert from a file, paste or drag and drop; move, resize
+  (aspect kept) and delete with the new Select tool or the keyboard; write over them with the pen;
+  undo and redo; saved offline like strokes; included in PNG and PDF exports (with a warning if a
+  picture couldn't be loaded).
+
+Already covered by earlier phases and re-checked: exam countdowns (Planner), global search, private
+folders (left out of search and AI), recycle bin and restore, duplicate warnings on upload, data
+export and multi-device sync (notes, focus timer, preferences).
+
+Not built (and not claimed): handwriting-to-text, a lasso tool in notebooks, OCR for languages other
+than English.
+
+Checks: each feature tried on localhost with the test account. App lock: turning on, locking,
+cancelled and successful unlock, locking after switching away, locked on reload, a device response
+without user verification refused, and the sign-out fallback. The WebAuthn prompt was simulated in
+the test browser, so a real fingerprint or face reader has not been exercised. Notebook pictures:
+insert, move, resize, draw over, undo and redo, reload, keyboard moves, paste and delete, PNG export
+pixels checked and the PDF viewed, phone layout. Restore: run as the test user in rolled-back
+transactions, including a backup whose notebook page pointed at a missing file and at another
+account's folder (both entries dropped, the page restored). File pickers were driven by setting the
+input's files in the test browser.
+
+## Phase 15: QA (2 January 2027)
+
+- Full lint, typecheck, 147 unit tests and a production build pass.
+- Layout swept at phone (375 px), tablet (768 px) and desktop (1280 px) widths across every page.
+  Fixed: at tablet width with the sidebar open, page-header actions squeezed the title (Analytics
+  showed its description one word per line and pushed "Export PDF" off screen), the dashboard
+  greeting was squeezed, and the Notes filters ran off the edge. Headers and filters now wrap.
+- Supabase security advisors: no new findings beyond the expected ones listed under "Database
+  changes".
+- The test items made during these checks were deleted, and their files queued for removal.
 
 ## Phase 12: Flashcard decks and practice tests (31 December 2026)
 
@@ -307,6 +387,16 @@ dragging; exams don't repeat.
 | 0010 document integrity: real size/type from storage, locked file fields, nightly orphan-file clean-up (`20261226072828_documents_integrity`) | Applied |
 | 0011 planner reminders: `tasks.reminder_offset_minutes`, `tasks.source` (`20261226085638_planner_reminders`) | Applied |
 | 0012 revision: `review_flashcard`, `flashcard_deck_summaries`, `source_message_id` on decks and tests (`20261231100201_revision_flashcards_tests`) | Applied |
+| 0013 achievements and daily challenges from real data; journal entries and practice tests in search (`20261231165536_achievements_challenges_search`) | Applied |
+| 0014 daily challenge pool fix (`20261231165626_daily_challenges_pool_fix`) | Applied |
+| 0015 flashcard pictures kept inside the owner's folder, files queued for removal on delete (`20261231173124_flashcard_images`) | Applied |
+| 0016 backup restore, `restore_backup_rows` (security invoker) (`20261231175925_restore_backup_rows`) | Applied |
+| 0017 restore: missing optional parents, name clashes, card pictures (`20261231180204_restore_backup_rows_retry`) | Applied |
+| 0018 restore: notebook pictures only if their files still exist (`20261231183154_restore_notebook_pictures`) | Applied |
+
+Security advisor (expected): `consume_rate_limit`, `delete_my_account`, `refresh_achievements` and
+`refresh_daily_challenges` run with elevated rights and are callable by signed-in users on purpose;
+each acts only on the caller (`auth.uid()`). Leaked-password protection is off (owner setting).
 
 Local migration files are named after the versions recorded in Supabase.
 
@@ -314,7 +404,7 @@ Local migration files are named after the versions recorded in Supabase.
 
 - Supabase: Site URL and redirect URLs, custom SMTP, token-hash email templates (DEVELOPMENT.md).
 - Google OAuth client, enabled in Supabase (optional).
-- AI key for the AI assistant: `OPENAI_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` or `AI_GATEWAY_API_KEY` (optional `AI_PROVIDER`, `AI_MODEL`, `AI_MODEL_FAST`), set on the server only (see `.env.example`). Paid per use by the provider.
+- AI key for the AI assistant and for transcribing lecture recordings (optional `AI_TRANSCRIPTION_MODEL`): `OPENAI_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` or `AI_GATEWAY_API_KEY` (optional `AI_PROVIDER`, `AI_MODEL`, `AI_MODEL_FAST`), set on the server only (see `.env.example`). Paid per use by the provider.
 - Office conversion: set `GOTENBERG_URL` (+ `GOTENBERG_BASIC_AUTH`) or `CLOUDCONVERT_API_KEY` on the server; only CloudConvert does PDF → Word/PowerPoint.
 - Vercel: deployed at https://pulsera-study.vercel.app (`pulsera.vercel.app` belongs to another account). Supabase Site URL and redirect URLs must include this address for email links and Google sign-in.
 - Supabase → Authentication → Passwords: turn on leaked password protection (flagged by the security

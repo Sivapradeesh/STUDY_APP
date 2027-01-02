@@ -21,7 +21,7 @@ import { allNavItems } from "@/config/nav";
 import { quickActions } from "@/config/quick-actions";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { qk } from "@/lib/query-keys";
-import { groupSearchHits } from "@/lib/search";
+import { groupSearchHits, searchSubtitle } from "@/lib/search";
 import { getSupabase } from "@/lib/supabase/client";
 import { unwrap } from "@/lib/supabase/errors";
 import { useCommandPalette } from "./command-palette-store";
@@ -104,7 +104,7 @@ export function CommandPalette() {
                 <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} onSelect={() => go(group.info.href(hit))}>
                   <group.info.icon />
                   <span className="truncate">{hit.title}</span>
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">{hit.subtitle}</span>
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">{searchSubtitle(hit)}</span>
                 </CommandItem>
               ))}
             </CommandGroup>

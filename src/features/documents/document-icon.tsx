@@ -1,4 +1,4 @@
-import { File, FileImage, FileSpreadsheet, FileText, FileType2, Presentation, type LucideIcon } from "lucide-react";
+import { File, FileAudio, FileImage, FileSpreadsheet, FileText, FileType2, Presentation, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -9,6 +9,7 @@ const KIND_STYLE: Record<string, { icon: LucideIcon; className: string }> = {
   spreadsheet: { icon: FileSpreadsheet, className: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400" },
   image: { icon: FileImage, className: "bg-violet-500/12 text-violet-600 dark:text-violet-400" },
   text: { icon: FileText, className: "bg-slate-500/12 text-slate-600 dark:text-slate-300" },
+  audio: { icon: FileAudio, className: "bg-sky-500/12 text-sky-600 dark:text-sky-400" },
 };
 
 export function DocumentIcon({ kind, className, size = "md" }: { kind: string; className?: string; size?: "sm" | "md" | "lg" }) {

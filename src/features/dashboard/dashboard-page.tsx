@@ -1,20 +1,23 @@
 "use client";
 
-import { Flame, Play, Target, Timer, TrendingUp } from "lucide-react";
+import { Flame, LayoutGrid, Play, Target, Timer, TrendingUp } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { features } from "@/config/features";
+import { ChallengesCard } from "@/features/achievements/challenges";
 import { PlannerTodayCard } from "@/features/planner/today-card";
 import { useDailyGoalMinutes } from "@/features/profile/use-goals";
 import { useNow } from "@/hooks/use-now";
-import { useProfile, useTimeZone } from "@/hooks/use-profile";
+import { usePreferences, useProfile, useTimeZone } from "@/hooks/use-profile";
 import { greetingFor, longDate } from "@/lib/utilities/dates";
 import { firstName, formatDuration, pluralize } from "@/lib/utilities/format";
 import type { StudyStats } from "@/services/stats";
+import { CustomiseDashboardDialog } from "./customise-dialog";
 import { GoalRing } from "./goal-ring";
+import { DASHBOARD_SECTIONS, layoutRows, parseLayout, type SectionId } from "./layout";
 import { QuickActionsGrid } from "./quick-actions-grid";
 import { RecentWork } from "./recent-work";
 import { SubjectOverview } from "./subject-overview";
@@ -26,11 +29,15 @@ export function DashboardPage() {
   const zone = useTimeZone();
   const { data: profile } = useProfile();
   const name = firstName(profile?.full_name);
+  const preferences = usePreferences();
+  const [customising, setCustomising] = useState(false);
+  const layout = parseLayout(preferences.data?.dashboard_layout);
+  const rows = layoutRows(layout, (id) => features[DASHBOARD_SECTIONS.find((s) => s.id === id)!.feature]);
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 flex-1 basis-64 space-y-1">
           {now ? (
             <>
               <p className="text-sm text-muted-foreground">{longDate(now, zone)}</p>
@@ -46,29 +53,65 @@ export function DashboardPage() {
             </>
           )}
         </div>
-        {features.focus && (
-          <Button asChild size="lg">
-            <Link href="/focus">
-              <Play /> Start studying
-            </Link>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="lg" onClick={() => setCustomising(true)} disabled={preferences.isPending}>
+            <LayoutGrid /> Customise
           </Button>
-        )}
+          {features.focus && (
+            <Button asChild size="lg">
+              <Link href="/focus">
+                <Play /> Start studying
+              </Link>
+            </Button>
+          )}
+        </div>
       </header>
 
-      {features.focus && <StudySummary />}
+      {preferences.isPending ? (
+        <Skeleton className="h-28 rounded-2xl" />
+      ) : rows.length === 0 ? (
+        <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+          Every section is hidden.{" "}
+          <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => setCustomising(true)}>
+            Customise the dashboard
+          </button>{" "}
+          to bring some back.
+        </div>
+      ) : (
+        rows.map((row) =>
+          row.length === 2 ? (
+            <div key={row.join("+")} className="grid gap-6 xl:grid-cols-2">
+              <Section id={row[0]} />
+              <Section id={row[1]} />
+            </div>
+          ) : (
+            <Section key={row[0]} id={row[0]} />
+          ),
+        )
+      )}
 
-      <QuickActionsGrid />
-
-      {features.planner && <PlannerTodayCard />}
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        {features.focus && <WeeklySection />}
-        <SubjectOverview />
-      </div>
-
-      <RecentWork />
+      <CustomiseDashboardDialog open={customising} onOpenChange={setCustomising} layout={layout} />
     </div>
   );
+}
+
+function Section({ id }: { id: SectionId }) {
+  switch (id) {
+    case "summary":
+      return <StudySummary />;
+    case "quickActions":
+      return <QuickActionsGrid />;
+    case "planner":
+      return <PlannerTodayCard />;
+    case "challenges":
+      return <ChallengesCard />;
+    case "weekly":
+      return <WeeklySection />;
+    case "subjects":
+      return <SubjectOverview />;
+    case "recent":
+      return <RecentWork />;
+  }
 }
 
 function StatTile({ icon, label, value, detail, aside }: { icon: ReactNode; label: string; value: ReactNode; detail?: ReactNode; aside?: ReactNode }) {

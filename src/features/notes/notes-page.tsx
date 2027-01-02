@@ -116,8 +116,8 @@ export function NotesPage() {
       )}
 
       {total > 0 && (
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 flex-1 basis-48">
             <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter by title or subject" className="pl-9" aria-label="Filter notes" />
           </div>

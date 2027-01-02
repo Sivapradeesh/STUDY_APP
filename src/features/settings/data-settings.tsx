@@ -24,6 +24,7 @@ import { deleteAllFiles } from "@/lib/storage/cleanup";
 import { getSupabase, type PulseraClient } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/supabase/errors";
 import type { Database } from "@/types/database";
+import { RestoreBackupCard } from "./restore-backup";
 import { SettingsCard } from "./settings-card";
 
 type TableName = keyof Database["public"]["Tables"];
@@ -116,6 +117,8 @@ export function DataSettings() {
           {exporting ? <Spinner /> : <Download />} {exporting ? "Preparing…" : "Download my data"}
         </Button>
       </SettingsCard>
+
+      <RestoreBackupCard />
 
       <SettingsCard title="Privacy" description="How Pulsera handles your information.">
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">

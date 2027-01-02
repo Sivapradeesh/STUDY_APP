@@ -5,8 +5,10 @@ import {
   Folder,
   Layers,
   LibraryBig,
+  ListChecks,
   ListTodo,
   NotebookPen,
+  NotebookText,
   StickyNote,
   type LucideIcon,
 } from "lucide-react";
@@ -32,12 +34,22 @@ const KINDS: Record<string, KindInfo> = {
   exam: { label: "Exams", icon: CalendarClock, feature: "planner", href: (h) => `/planner?exam=${h.id}` },
   deck: { label: "Flashcard decks", icon: Layers, feature: "flashcards", href: (h) => `/flashcards?deck=${h.id}` },
   flashcard: { label: "Flashcards", icon: StickyNote, feature: "flashcards", href: (h) => `/flashcards?deck=${h.parent_id}` },
-  bookmark: { label: "Bookmarks", icon: BookMarked, feature: "bookmarks", href: () => `/bookmarks` },
+  practice_test: { label: "Practice tests", icon: ListChecks, feature: "practice", href: (h) => `/practice?test=${h.id}` },
+  journal: { label: "Journal", icon: NotebookText, feature: "journal", href: (h) => `/journal?entry=${h.id}` },
+  bookmark: { label: "Bookmarks", icon: BookMarked, feature: "bookmarks", href: (h) => `/bookmarks?id=${h.id}` },
 };
 
 export function searchKind(kind: string): KindInfo | undefined {
   const info = KINDS[kind];
   return info && features[info.feature] ? info : undefined;
+}
+
+const BOOKMARK_LABELS: Record<string, string> = { "Pdf Page bookmark": "PDF page", "Youtube bookmark": "YouTube video", "Website bookmark": "Website" };
+
+/** The grey label beside a result, worded for people rather than as stored. */
+export function searchSubtitle(hit: SearchHit): string | null {
+  if (hit.kind === "bookmark" && hit.subtitle) return BOOKMARK_LABELS[hit.subtitle] ?? hit.subtitle;
+  return hit.subtitle;
 }
 
 /** Results grouped by kind, in a stable order, keeping only modules that are enabled. */

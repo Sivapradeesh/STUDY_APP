@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, Layers, RotateCcw } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Layers, Lightbulb, RotateCcw, Shuffle } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,6 +13,8 @@ import { Kbd } from "@/components/ui/kbd";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Markdown } from "@/features/ai/markdown";
+import { useLocalFlag } from "@/hooks/use-local-flag";
+import { shuffled } from "@/lib/domain/card-stats";
 import { qk } from "@/lib/query-keys";
 import { getSupabase } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/supabase/errors";
@@ -20,6 +22,7 @@ import { formatInterval, RATING_LABELS, schedule, type CardState, type Rating } 
 import { pluralize } from "@/lib/utilities/format";
 import { cn } from "@/lib/utils";
 import { reviewCard, type Flashcard } from "@/services/revision";
+import { CardImage } from "./card-fields";
 import { useDeck, useStudyQueue } from "./hooks";
 
 /** Cards rated Again or Hard come back in the same session when due within this window. */
@@ -47,11 +50,25 @@ function StudySession({ deckId, round, onAgain }: { deckId: string | null; round
   const [busy, setBusy] = useState(false);
   const [tally, setTally] = useState({ reviewed: 0, again: 0 });
   const [seen, setSeen] = useState(0);
+  const [shuffle, setShuffle] = useLocalFlag("pulsera:flashcards:shuffle");
   const shownAt = useRef(0);
 
   if (queue === null && initial.data) {
-    setQueue(initial.data);
+    setQueue(shuffle ? shuffled(initial.data) : initial.data);
     setSeen(initial.data.length);
+  }
+
+  /** Turning shuffle on mixes the cards still to come; turning it off puts them back in due order. */
+  function toggleShuffle() {
+    const next = !shuffle;
+    setShuffle(next);
+    setQueue((q) => {
+      if (!q || q.length < 3) return q;
+      const [current, ...rest] = q;
+      const order = new Map((initial.data ?? []).map((c, i) => [c.id, i]));
+      const sorted = next ? shuffled(rest) : rest.slice().sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
+      return [current, ...sorted];
+    });
   }
 
   const card = queue?.[0];
@@ -174,9 +191,20 @@ function StudySession({ deckId, round, onAgain }: { deckId: string | null; round
             <ArrowLeft /> {title}
           </Link>
         </Button>
-        <span className="text-sm text-muted-foreground tabular">
-          {remaining} left · {tally.reviewed} reviewed
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground tabular">
+            {remaining} left · {tally.reviewed} reviewed
+          </span>
+          <Button
+            variant={shuffle ? "secondary" : "ghost"}
+            size="sm"
+            onClick={toggleShuffle}
+            aria-pressed={shuffle}
+            title={shuffle ? "Cards come in random order. Click to study in due order." : "Study the cards in random order"}
+          >
+            <Shuffle /> <span className="hidden sm:inline">Shuffle</span>
+          </Button>
+        </div>
       </div>
       <Progress value={seen ? (done / (done + remaining)) * 100 : 0} aria-label="Session progress" />
 
@@ -190,10 +218,20 @@ function StudySession({ deckId, round, onAgain }: { deckId: string | null; round
           {card.state === "new" ? "New card" : card.state === "review" ? "Review" : "Learning"}
         </span>
         <Markdown text={card.front} className="text-lg font-medium" />
+        {card.front_image_path && <CardImage path={card.front_image_path} alt="Front image" className="max-h-64" />}
         {flipped ? (
           <>
             <hr className="w-24 border-border" />
             <Markdown text={card.back} />
+            {card.back_image_path && <CardImage path={card.back_image_path} alt="Back image" className="max-h-64" />}
+            {card.explanation && (
+              <span className="mt-1 block w-full rounded-xl bg-muted/50 p-3 text-left text-sm">
+                <span className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <Lightbulb className="size-3.5" aria-hidden /> Explanation
+                </span>
+                <Markdown text={card.explanation} />
+              </span>
+            )}
           </>
         ) : (
           <span className="text-xs text-muted-foreground">
