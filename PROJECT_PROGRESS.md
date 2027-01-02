@@ -19,13 +19,43 @@ Last updated: 2 January 2027.
 | 15 QA | Done (see "Phase 15" below) |
 | 16 Vercel deployment | Done (every push to `main` deploys to https://pulsera-study.vercel.app) |
 
+## Phase 17: Lasso and handwriting to text (2 January 2027)
+
+- **Lasso tool** in handwritten notebooks (toolbar, or the L key): draw a loop around writing to
+  select it. A stroke is taken when most of it is inside the loop. Then drag to move it (kept on
+  the page), drag the corner to resize it (pen width scales too), or use the bar above it: To text,
+  change colour, duplicate, delete, deselect. Arrow keys nudge (Shift for bigger steps), Delete
+  removes, Escape deselects. Every change is one undo step and is saved like any other stroke,
+  offline too. The lasso selects handwriting only; pictures keep their own Select tool.
+- **Handwriting to text**: from the lasso bar, or "Convert page to text…" in a page's menu. The
+  selected ink is drawn as a clean black-on-white picture (no paper lines, pictures or
+  highlighter), sized so letters are about 44 px tall. Two readers:
+  - **AI** (`POST /api/handwriting`), used when the server has an AI key and the student has agreed
+    to AI use. Only that picture is sent: no page, note title or other details. It goes through the
+    same sign-in, consent and rate-limit checks as the other AI routes, and nothing is stored.
+  - **On this device** (the English text reader already used for OCR) otherwise, or on request.
+    Nothing is uploaded. It reads neat print well and joined-up writing poorly, and the dialog says
+    so.
+  - The result can be corrected, copied, or saved as a typed note (title and subject/folder
+    chosen). The notebook itself isn't changed.
+- Checks (localhost, test account, strokes drawn with simulated pointer events and real mouse
+  drags). The lasso selected exactly the 14 strokes of one word and left the word below alone.
+  Move, resize, recolour and undo all worked and were saved. The on-device reader read "TILE"
+  correctly. The made-up word "HELLI" came back as "HELLT". Saving gave a typed note with the same
+  text. With no AI key, `/api/handwriting` answers 503 `not_configured`, and the dialog falls back
+  to the device reader and says why. Fixed during the check: thin strokes at full size read badly
+  ("1L"), so the picture is now scaled and strokes thickened; and a second reading in a row could
+  hang in development (effect cleanup), which no longer happens.
+- **Not tested:** the AI reader with a real key, since no key is set on this server or on
+  production. It is built and guarded but unverified until a key is added.
+
 ## Verification (latest run)
 
 | Check | Result |
 |---|---|
 | `npm run typecheck` | Pass |
 | `npm run lint` | Pass, no warnings (vendored OCR and PDF.js files in `public/` are excluded) |
-| `npm test` | 147 tests pass in 26 files (adds the PDF report, dashboard layout, backup restore, card statistics, OCR, bookmarks, achievement announcements, app lock and notebook pictures). Earlier: 114 tests pass (adds spaced-repetition scheduling, card list import, practice test scoring and AI question conversion). Earlier: 103 tests pass (adds the analytics report: ranges, weeks, months, goals since sign-up, CSV). Earlier: 96 tests pass (adds AI material assembly, folder privacy, result clean-up, prompts; repeat rules, agenda, overdue and reminder re-arming) |
+| `npm test` | 161 tests pass in 27 files (adds the lasso selection maths and handwriting-to-text helpers). Earlier: 147 tests pass in 26 files (adds the PDF report, dashboard layout, backup restore, card statistics, OCR, bookmarks, achievement announcements, app lock and notebook pictures). Earlier: 114 tests pass (adds spaced-repetition scheduling, card list import, practice test scoring and AI question conversion). Earlier: 103 tests pass (adds the analytics report: ranges, weeks, months, goals since sign-up, CSV). Earlier: 96 tests pass (adds AI material assembly, folder privacy, result clean-up, prompts; repeat rules, agenda, overdue and reminder re-arming) |
 | `npm run build` | Pass (adds `/journal`, `/bookmarks`, `/recordings`, `/achievements`, `/settings/storage` and `/api/transcribe`). Earlier: pass (includes `/flashcards`, `/flashcards/study`, `/practice`, `/practice/take`); earlier 55 pages generated; `/api/ai`, `/api/ai/chat`, `/api/ai/generate` and `/api/convert` dynamic |
 | Database test (rolled back), documents | A row for a file that was never uploaded is refused; the real stored size and type replace what the browser claims (quota can't be dodged); renaming works; changing a document's file fields is refused |
 | Database test (rolled back), notes | Saves bump the version; an automatic version every 10 minutes; a stale save from another device keeps the replaced text as a 'conflict' version; restore works for text and handwritten pages; page count stays in sync; other users blocked |
@@ -96,8 +126,8 @@ Already covered by earlier phases and re-checked: exam countdowns (Planner), glo
 folders (left out of search and AI), recycle bin and restore, duplicate warnings on upload, data
 export and multi-device sync (notes, focus timer, preferences).
 
-Not built (and not claimed): handwriting-to-text, a lasso tool in notebooks, OCR for languages other
-than English.
+Not built at the time (added later in Phase 17): handwriting-to-text and a lasso tool in notebooks.
+Still not built: OCR for languages other than English.
 
 Checks: each feature tried on localhost with the test account. App lock: turning on, locking,
 cancelled and successful unlock, locking after switching away, locked on reload, a device response
@@ -250,7 +280,8 @@ could fail to start if the browser refused pointer capture; dev-mode "instant na
 dashboard pages (each page now opts out, as the Next.js docs require).
 
 Not in this release (stated in the app's docs, not promised in the UI): lasso select and move,
-images or PDF pages inside a notebook, handwriting-to-text, audio recording. Voice typing works
+images or PDF pages inside a notebook, handwriting-to-text, audio recording (all but PDF pages were
+added in later phases). Voice typing works
 through the keyboard's dictation. New notes, new pages and image uploads need a connection; editing
 existing notes works offline.
 

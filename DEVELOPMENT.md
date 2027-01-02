@@ -112,6 +112,7 @@ Optional, per module (the app shows the module as unavailable until it is config
 | Variable | Used by |
 |---|---|
 | `OPENAI_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY` (or `AI_GATEWAY_API_KEY`), `AI_PROVIDER`, `AI_MODEL` | AI assistant, summaries, quizzes, flashcard generation |
+| (no extra variable) | Handwriting to text in notebooks (`POST /api/handwriting`) uses the main AI model (`AI_MODEL` or the provider default), which must accept images. Without a key the notebook uses the on-device reader |
 | `AI_TRANSCRIPTION_MODEL` (optional) | Transcribing lecture recordings, with the same provider and key as above. Defaults: `gpt-4o-mini-transcribe` (OpenAI), `gemini-3.5-transcribe` (Gemini), `openai/gpt-4o-mini-transcribe` (AI Gateway) |
 | `GOTENBERG_URL` (+ `GOTENBERG_BASIC_AUTH`) or `CLOUDCONVERT_API_KEY` | Word/PowerPoint/Excel ↔ PDF conversion |
 

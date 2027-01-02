@@ -4,6 +4,8 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExt
 
 import { PAGE_HEIGHT, PAGE_WIDTH } from "@/services/notes";
 import { eraseArea, eraseWhole, roundPoint, type Stroke } from "./ink";
+import { transformSelected } from "./lasso";
+import { LassoLayer, type InkPreview } from "./lasso-layer";
 import { PictureLayer, type PictureDrag } from "./picture-layer";
 import { usePictures, type PageImage, type PictureEntry } from "./pictures";
 import { drawStroke, paintPage, type PaintPicture } from "./render";
@@ -21,6 +23,10 @@ type Props = {
   editable: boolean;
   /** The selected picture on this page (Select tool), if any. */
   selectedImageId: string | null;
+  /** The handwriting selected with the lasso on this page, if any. */
+  selectedStrokeIds: string[] | null;
+  onSelectStrokes: (pageId: string, ids: string[] | null) => void;
+  onConvert: (pageId: string, strokes: Stroke[]) => void;
   onCommit: (pageId: string, before: Stroke[], after: Stroke[]) => void;
   onImagesChange: (pageId: string, before: PageImage[], after: PageImage[]) => void;
   onSelectImage: (pageId: string, imageId: string | null) => void;
@@ -37,7 +43,10 @@ export const PageCanvas = memo(function PageCanvas(props: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [drag, setDrag] = useState<PictureDrag | null>(null);
-  const selecting = useInkSettings((s) => s.tool === "select") && props.editable;
+  const [inkPreview, setInkPreview] = useState<InkPreview>(null);
+  const tool = useInkSettings((s) => s.tool);
+  const selecting = tool === "select" && props.editable;
+  const lassoing = tool === "lasso" && props.editable;
   const pictures = usePictures(props.page.images, near);
 
   useEffect(() => {
@@ -56,7 +65,7 @@ export const PageCanvas = memo(function PageCanvas(props: Props) {
         role="img"
         aria-label={`Page ${props.page.number}`}
       >
-        {near && <Surface {...props} height={height} pictures={pictures} hiddenImageId={drag?.id ?? null} />}
+        {near && <Surface {...props} height={height} pictures={pictures} hiddenImageId={drag?.id ?? null} inkPreview={lassoing ? inkPreview : null} />}
       </div>
       {near && selecting && (
         <PictureLayer
@@ -72,6 +81,20 @@ export const PageCanvas = memo(function PageCanvas(props: Props) {
           onChange={props.onImagesChange}
         />
       )}
+      {near && lassoing && (
+        <LassoLayer
+          pageId={props.page.id}
+          pageNumber={props.page.number}
+          strokes={props.page.strokes}
+          width={props.width}
+          selectedIds={props.selectedStrokeIds}
+          onSelect={props.onSelectStrokes}
+          onCommit={props.onCommit}
+          onPreview={setInkPreview}
+          onConvert={props.onConvert}
+          onTouchPan={props.onTouchPan}
+        />
+      )}
     </div>
   );
 });
@@ -83,10 +106,11 @@ function Surface({
   editable,
   pictures,
   hiddenImageId,
+  inkPreview,
   onCommit,
   onTouchPan,
   onPinch,
-}: Props & { height: number; pictures: Map<string, PictureEntry>; hiddenImageId: string | null }) {
+}: Props & { height: number; pictures: Map<string, PictureEntry>; hiddenImageId: string | null; inkPreview: InkPreview }) {
   const baseRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
   const isPenStroke = useRef(false);
@@ -120,11 +144,13 @@ function Surface({
 
   // Paper, pictures and committed ink. Painted before the browser shows the frame,
   // so a dropped picture never blinks.
+  // A lasso move or resize in progress is shown by painting the moved strokes in place.
   useLayoutEffect(() => {
     const canvas = baseRef.current;
     if (!canvas || !pixelWidth) return;
-    paintPage(canvas.getContext("2d")!, page.template, page.strokes, scale, paintPictures);
-  }, [page.template, page.strokes, paintPictures, pixelWidth, scale]);
+    const strokes = inkPreview ? transformSelected(page.strokes, inkPreview.ids, inkPreview.t) : page.strokes;
+    paintPage(canvas.getContext("2d")!, page.template, strokes, scale, paintPictures);
+  }, [page.template, page.strokes, paintPictures, pixelWidth, scale, inkPreview]);
 
   // Pointer handling lives in refs so drawing never waits for React.
   const drawing = useRef<{
@@ -241,7 +267,7 @@ function Surface({
         }
         if (!editable || !fingerDrawsNow(useInkSettings.getState())) return; // finger pans instead
       }
-      if (!editable || drawing.current || s.tool === "select") return;
+      if (!editable || drawing.current || s.tool === "select" || s.tool === "lasso") return;
       if (event.pointerType === "mouse" && event.button !== 0) return;
 
       try {
@@ -333,7 +359,7 @@ function Surface({
         width={pixelWidth}
         height={pixelHeight}
         className="absolute inset-0 touch-none select-none"
-        style={{ width, height, cursor: !editable || tool === "select" ? "default" : tool === "eraser" ? "none" : "crosshair" }}
+        style={{ width, height, cursor: !editable || tool === "select" || tool === "lasso" ? "default" : tool === "eraser" ? "none" : "crosshair" }}
       />
     </>
   );

@@ -7,6 +7,7 @@ import {
   Hand,
   Highlighter,
   ImagePlus,
+  Lasso,
   Minus,
   MousePointer2,
   PencilLine,
@@ -48,6 +49,7 @@ import { cn } from "@/lib/utils";
 import { addPage, deletePage, listPages, PAGE_HEIGHT, PAGE_WIDTH, reorderPages, type Note } from "@/services/notes";
 import type { Json } from "@/types/database";
 import { exportNotebookPdf, exportPagePng, type ExportResult } from "./export";
+import { HandwritingDialog } from "./handwriting-dialog";
 import { parseStrokes, type Stroke } from "./ink";
 import { PageCanvas, type PageView } from "./page-canvas";
 import { loadPicture, parseImages, placePicture, type PageImage } from "./pictures";
@@ -89,7 +91,7 @@ export function NotebookEditor({ note, handleRef, offline }: { note: Note; handl
   if (pages.data.pages.length === 0) {
     return <p className="text-muted-foreground p-6 text-sm">This notebook&apos;s pages haven&apos;t been opened on this device yet. Connect to the internet to load them.</p>;
   }
-  return <Notebook key={pages.dataUpdatedAt} noteId={note.id} initial={pages.data.pages} handleRef={handleRef} offline={offline || pages.data.offline} />;
+  return <Notebook key={pages.dataUpdatedAt} note={note} initial={pages.data.pages} handleRef={handleRef} offline={offline || pages.data.offline} />;
 }
 
 type Content = { strokes: Stroke[]; images: PageImage[] };
@@ -104,7 +106,8 @@ function toView(page: LocalPage): PageView {
   return { id: page.id, number: page.pageNumber, template: page.template, strokes: parseStrokes(page.strokes), images: parseImages(page.images) };
 }
 
-function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; initial: LocalPage[]; handleRef: RefObject<NotebookHandle | null>; offline: boolean }) {
+function Notebook({ note, initial, handleRef, offline }: { note: Note; initial: LocalPage[]; handleRef: RefObject<NotebookHandle | null>; offline: boolean }) {
+  const noteId = note.id;
   const queryClient = useQueryClient();
   const [pages, setPages] = useState<PageView[]>(() => initial.map(toView));
   const [zoom, setZoom] = useState(1);
@@ -114,6 +117,8 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
   const [deleting, setDeleting] = useState<PageView | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [selected, setSelected] = useState<Selection | null>(null);
+  const [inkSelection, setInkSelection] = useState<{ pageId: string; ids: string[] } | null>(null);
+  const [converting, setConverting] = useState<Stroke[] | null>(null);
   const [adding, setAdding] = useState(false);
   const userId = useUserId();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -231,6 +236,21 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
     });
   }, []);
 
+  const onSelectStrokes = useCallback((pageId: string, ids: string[] | null) => {
+    setInkSelection(ids?.length ? { pageId, ids } : null);
+  }, []);
+
+  const onConvert = useCallback((_pageId: string, strokes: Stroke[]) => setConverting(strokes), []);
+
+  // A lasso selection lasts only while the lasso is in use.
+  useEffect(
+    () =>
+      useInkSettings.subscribe((now, before) => {
+        if (now.tool !== before.tool && now.tool !== "lasso") setInkSelection(null);
+      }),
+    [],
+  );
+
   const doUndo = useCallback(() => {
     const entry = undo.current.pop();
     if (!entry) return;
@@ -312,7 +332,7 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
         event.preventDefault();
         doRedo();
       } else if (!mod && !event.altKey) {
-        const map: Record<string, Tool> = { p: "pen", b: "pencil", h: "highlighter", e: "eraser", v: "select" };
+        const map: Record<string, Tool> = { p: "pen", b: "pencil", h: "highlighter", e: "eraser", v: "select", l: "lasso" };
         const tool = map[event.key.toLowerCase()];
         if (tool) useInkSettings.getState().setTool(tool);
       }
@@ -354,6 +374,7 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
     redo.current = redo.current.filter((e) => e.pageId !== page.id);
     syncHist();
     setSelected((current) => (current?.pageId === page.id ? null : current));
+    setInkSelection((current) => (current?.pageId === page.id ? null : current));
     setPages((list) => list.filter((p) => p.id !== page.id).map((p, i) => ({ ...p, number: i + 1 })));
     void queryClient.invalidateQueries({ queryKey: qk.notes, refetchType: "none" });
     toast.success("Page deleted", { description: "Use version history to bring it back." });
@@ -544,6 +565,9 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
                           ))}
                         </DropdownMenuSubContent>
                       </DropdownMenuSub>
+                      <DropdownMenuItem disabled={page.strokes.length === 0} onSelect={() => setConverting(page.strokes)}>
+                        Convert page to text…
+                      </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={page.strokes.length === 0 && page.images.length === 0}
                         onSelect={() => commitContent(page.id, { strokes: page.strokes, images: page.images }, { strokes: [], images: [] })}
@@ -562,6 +586,9 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
                   width={pageWidth}
                   editable={editable}
                   selectedImageId={selected?.pageId === page.id ? selected.imageId : null}
+                  selectedStrokeIds={inkSelection?.pageId === page.id ? inkSelection.ids : null}
+                  onSelectStrokes={onSelectStrokes}
+                  onConvert={onConvert}
                   onCommit={onCommit}
                   onImagesChange={onImagesChange}
                   onSelectImage={onSelectImage}
@@ -580,6 +607,12 @@ function Notebook({ noteId, initial, handleRef, offline }: { noteId: string; ini
           </Button>
         </div>
       </div>
+      <HandwritingDialog
+        strokes={converting}
+        onClose={() => setConverting(null)}
+        noteTitle={note.title}
+        destination={{ subjectId: note.subject_id, folderId: note.folder_id }}
+      />
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
@@ -608,6 +641,7 @@ const TOOLS: { id: Tool; label: string; icon: LucideIcon; key: string }[] = [
   { id: "highlighter", label: "Highlighter", icon: Highlighter, key: "H" },
   { id: "eraser", label: "Eraser", icon: Eraser, key: "E" },
   { id: "select", label: "Select pictures", icon: MousePointer2, key: "V" },
+  { id: "lasso", label: "Lasso: select handwriting", icon: Lasso, key: "L" },
 ];
 
 function IconTool({ label, icon: Icon, active, disabled, onClick, hint }: { label: string; icon: ComponentType; active?: boolean; disabled?: boolean; onClick: () => void; hint?: string }) {
@@ -669,8 +703,8 @@ function InkToolbar({
   const s = useInkSettings();
   const fingerDraws = fingerDrawsNow(s);
   const colors = s.tool === "highlighter" ? HIGHLIGHT_COLORS : INK_COLORS;
-  const color = s.tool === "eraser" || s.tool === "select" ? null : s.colors[s.tool];
-  const size = s.tool === "select" ? null : s.sizes[s.tool];
+  const color = s.tool === "eraser" || s.tool === "select" || s.tool === "lasso" ? null : s.colors[s.tool];
+  const size = s.tool === "select" || s.tool === "lasso" ? null : s.sizes[s.tool];
   const sizeRange = s.tool === "eraser" ? { min: 6, max: 60 } : { min: 1, max: 20 };
 
   return (
@@ -691,6 +725,8 @@ function InkToolbar({
       <Separator orientation="vertical" className="mx-1 h-5! shrink-0" />
       {s.tool === "select" ? (
         <span className="text-muted-foreground hidden shrink-0 px-1 text-xs sm:inline">Drag a picture to move it, or its corner to resize it.</span>
+      ) : s.tool === "lasso" ? (
+        <span className="text-muted-foreground hidden shrink-0 px-1 text-xs sm:inline">Draw around writing to move, resize, recolour or turn it into text.</span>
       ) : s.tool !== "eraser" ? (
         <div className="flex shrink-0 items-center gap-1 px-1" role="radiogroup" aria-label="Colour">
           {colors.map((c) => (

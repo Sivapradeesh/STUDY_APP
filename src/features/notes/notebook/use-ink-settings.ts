@@ -5,8 +5,8 @@ import { persist } from "zustand/middleware";
 
 import type { InkTool } from "./ink";
 
-/** "select" moves and resizes pictures instead of writing. */
-export type Tool = InkTool | "eraser" | "select";
+/** "select" moves and resizes pictures; "lasso" selects handwriting. Neither writes. */
+export type Tool = InkTool | "eraser" | "select" | "lasso";
 type SizedTool = InkTool | "eraser";
 export type EraserMode = "stroke" | "area";
 
@@ -41,12 +41,12 @@ export const useInkSettings = create<InkSettings>()(
       setTool: (tool) => set({ tool }),
       setColor: (color) => {
         const tool = get().tool;
-        if (tool === "eraser" || tool === "select") return;
+        if (tool === "eraser" || tool === "select" || tool === "lasso") return;
         set({ colors: { ...get().colors, [tool]: color } });
       },
       setSize: (size) => {
         const tool = get().tool;
-        if (tool === "select") return;
+        if (tool === "select" || tool === "lasso") return;
         set({ sizes: { ...get().sizes, [tool]: size } });
       },
       setEraserMode: (eraserMode) => set({ eraserMode }),
